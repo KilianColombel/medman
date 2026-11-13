@@ -37,3 +37,21 @@ pub fn scan(path: &Path) -> Vec<MusicFile> {
     }
     music_files
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn should_not_panic_on_files_without_extension() {
+        // le dossier du projet contient LICENSE et .gitignore (sans extension)
+        let music_files = scan(Path::new("."));
+        assert_eq!(0, music_files.len());
+    }
+
+    #[test]
+    fn should_not_panic_on_unreadable_path() {
+        let music_files = scan(Path::new("this_folder_doesnt_exist"));
+        assert_eq!(0, music_files.len());
+    }
+}
