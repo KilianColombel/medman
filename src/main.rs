@@ -1,4 +1,4 @@
-use medman::app::cli::{CliArguments, Commands};
+use medman::app::{cli::CliArguments, Commands};
 use medman::scan::scan;
 
 fn main() {
@@ -12,6 +12,7 @@ fn main() {
                 println!("{:?}", music_file);
             }
         }
-        None => {}
+        Some(_) => eprintln!("this command not implemented yet"),
+        None => {} // exec tui
     }
 }
