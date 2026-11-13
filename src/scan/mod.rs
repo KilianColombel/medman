@@ -1,6 +1,7 @@
 use std::path::Path;
 use walkdir::{DirEntry, WalkDir};
 
+use crate::files::catalog::Catalog;
 use crate::files::musicfile::MusicFile;
 
 const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
@@ -17,9 +18,10 @@ fn is_supported(entry: &DirEntry) -> bool {
     }
 }
 
-pub fn scan(path: &Path) -> Vec<MusicFile> {
-    let mut music_files: Vec<MusicFile> = Vec::new();
+pub fn scan(path: &Path) -> Catalog {
+    let mut catalog: Catalog = Catalog::default();
     let walker = WalkDir::new(path).into_iter();
+
     for entry in walker {
         let entry = match entry {
             //if there was no problem with walker we keep entry
@@ -32,10 +34,10 @@ pub fn scan(path: &Path) -> Vec<MusicFile> {
         };
 
         if is_supported(&entry) {
-            music_files.push(MusicFile::new(entry.path()));
+            catalog.music.push(MusicFile::new(entry.path()));
         }
     }
-    music_files
+    catalog
 }
 
 #[cfg(test)]
@@ -45,13 +47,13 @@ mod tests {
     #[test]
     fn should_not_panic_on_files_without_extension() {
         // le dossier du projet contient LICENSE et .gitignore (sans extension)
-        let music_files = scan(Path::new("."));
-        assert_eq!(0, music_files.len());
+        let catalog = scan(Path::new("."));
+        assert_eq!(0, catalog.music.len());
     }
 
     #[test]
     fn should_not_panic_on_unreadable_path() {
-        let music_files = scan(Path::new("this_folder_doesnt_exist"));
-        assert_eq!(0, music_files.len());
+        let catalog = scan(Path::new("this_folder_doesnt_exist"));
+        assert_eq!(0, catalog.music.len());
     }
 }
