@@ -6,8 +6,15 @@ use crate::files::musicfile::MusicFile;
 const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
 
 fn is_supported(entry: &DirEntry) -> bool {
-    entry.path().is_file()
-        && SUPPORTED_EXTENSIONS.contains(&entry.path().extension().unwrap().to_str().unwrap())
+    // on vérifie si le fichier a une extension
+    match entry.path().extension() {
+        //si une extension existe on vérifie si c'est bien un fichier et aussi si cette extension est supporté
+        Some(ext) => {
+            entry.path().is_file() && SUPPORTED_EXTENSIONS.contains(&ext.to_str().unwrap())
+        }
+        //le fichier n'a pas d'extension (exemple : Licence) on le prend pas en consédiration
+        None => false,
+    }
 }
 
 pub fn scan(path: &Path) -> Vec<MusicFile> {

@@ -11,7 +11,7 @@ pub trait Music: Media {
     fn duration(&self) -> Option<Duration>;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MusicFile {
     pub metadata: FileMetadata,
     pub title: Option<String>,
