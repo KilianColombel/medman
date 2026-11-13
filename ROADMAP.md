@@ -1,0 +1,154 @@
+# Medman
+
+## November 12
+
+### Architecture discussed
+```mermaid
+flowchart TD
+    main["main.rs"]
+    CLI["cli.rs"]
+    TUI["tui.rs"]
+    app["app.rs"]
+    scan["scan.rs"]
+    search["search.rs"]
+    export["export.rs"]
+    enrich["enrich.rs 
+            (scrap & tag)"]
+
+    main -->|with arguments| CLI
+    main -->|without arguments| TUI
+    CLI --> app
+    TUI --> app
+    app --> scan
+    app --> search
+    app --> export
+    app --> enrich
+```
+
+#### How the catalog works
+
+ The catalog (Catalog) holds one list per file type: music, images. scan builds it from the folder and returns it; app saves it to JSON with write2json, and load rebuilds it from the JSON later, without scanning again. At first, scan only fills music and images stay empty (planned as a bonus)
+
+#### Typical use cases in terminal
+
+- `medman` opens interactive mode.
+- `medman scan --path ...` scans recursively and replaces the JSON catalog after a successful write
+- `medman search ...` loads the latest saved catalog and runs the query and runs `scan` again to pick up changes on disk
+- `medman write2md --path "./here"` loads the catalog, run the supplied query, then export the matches
+
+ma version : 
+
+medman search ... loads the saved catalog and runs the query on it (no new scan).
+
+
+### Proposed Rust interface
+
+#### The commands that will be implemented
+```rust
+pub enum Command {
+    Scan      { path : PathBuf },
+    Search    { query: String },
+    Write2Md  { query: String, output: PathBuf },
+    Write2M3u { query: String, output: PathBuf },
+    Save      { output: PathBuf },
+    Tag       { tag: String, query: String },
+    Scrap     { query: String },
+}
+```
+The optional `tag` and `scrap` signatures are provisional.
+
+#### The functions possible return types
+```rust
+pub enum Response<T> {
+    Res(T),
+    Matches(Catalog),
+    Error(AppError),
+}
+```
+
+#### The chosen file API to use across the program
+```rust
+
+pub trait Media {
+    fn path(&self)      -> &Path;
+    fn size(&self)      -> u64;
+    fn extension(&self) -> Option<String>;
+}
+
+pub trait Music: Media {
+    fn title(&self)    -> Option<&str>;
+    fn artist(&self)   -> Option<&str>;
+    fn album(&self)    -> Option<&str>;
+    fn year(&self)     -> Option<i32>;
+    fn duration(&self) -> Option<Duration>;
+}
+
+pub trait Image: Media {
+    fn dimensions(&self) -> Option<(u32, u32)>;
+}
+
+pub struct FileMetadata { path, size_bytes }
+pub struct MusicFile    { metadata, title, artist, album, year, duration }
+pub struct ImageFile    { metadata, dimensions }
+pub struct Catalog<T>   { data: Vec<T> }
+
+```
+
+`MusicFile` and `ImageFile` each implement `Media` and their respective `Music`, or `Image` trait.
+
+### The app itself
+<span style="color:gray">[Kilian Colombel]</span>
+
+Planned files :
+- `main.rs` selects the right interface
+- `app.rs` exposes `run` to both interfaces and coordinates scan, load, search and export. Both modes use the same catalog path, which we still need to choose.
+
+### The user interfaces
+<span style="color:gray">[Kilian Colombel]</span>
+
+Planned files : 
+- `cli.rs` : manages the terminal inputs directely as arguments of the binary file
+- `tui.rs` : manages the display of an interactive interface in the terminal
+
+
+### The scan engine
+<span style="color:gray">[Amel Talbi]</span>
+
+Planned files : `scan.rs`, `musicfile.rs`, `media.rs`
+
+- `media.rs` : the shared types (`Media`, `Music`, `Image`, `Catalog`), written first because every part uses them.
+- `musicfile.rs` : `MusicFile` and its constructor `new`, implementing `Media` and `Music`.
+- `scan.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It skips unsupported files (e.g. `LICENSE`) and reads the ID3 tags. The application passes the `Catalog` to `write2json`.
+- Duration : computed at the end, `None` until then.
+
+### The search engine
+<span style="color:gray">[Anies Ouali]</span>
+
+The application loads the JSON catalog and calls `search`, which parses the query and returns a filtered `Catalog`. Music records are checked with `matches_music(file: &impl Music, query: &Query) -> bool`. The filter `artist:"Fleetwood Mac"` requires a matching artist tag.
+
+We aim to create a syntax that understands the following tokens :
+| token       | usage                                |
+| ---         | ---                                  |
+| `title:`    | music title                          |
+| `artist:`   | music artist                         |
+| `album:`    | music album                          |
+| `duration:` | file duration with format `HH:MM:SS` |
+| `AND`       | and                                  |
+| `OR`        | or                                   |
+| `NOT`       | negation                             |
+| `(` & `)`   | priorities                           |
+| `TO`        | alphabetical list                    |
+| `*`         | joker                                |
+| `!`         | exact string                         |
+| `"..."`     | a string                             |
+
+An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
+
+### The export engine
+<span style="color:gray">[Alban Vautier]</span>
+
+Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
+
+`save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
+
+`load` is an internal function that reads the JSON catalog.

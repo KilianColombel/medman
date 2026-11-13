@@ -9,10 +9,10 @@ v2026-2027
 
 .Composition du groupe
 --
-* NOM1, Prénom1, NoEtud1, LoginGithub1
-* NOM2, Prénom2, NoEtud2, LoginGithub2
-* NOM3, Prénom3, NoEtud3, LoginGithub3
-* NOM4, Prénom4, NoEtud4, LoginGithub4
+* TALBI, Amel, NoEtud1, Talbi-Amel
+* OUALI, Anies, NoEtud2, Agnes51
+* VAUTIER, Alban, NoEtud3, Alban078
+* COLOMBEL, Kilian, NoEtud4, KilianColombel
 --
 
 L'objectif de ce mini-projet est de créer une application en ligne commande pour gérer une collection de fichiers multimédia.
@@ -128,3 +128,6 @@ Pour la généralisation, vous pouvez vous restreindre à un sous-ensemble des f
 ** https://crates.io/crates/pancurses[pancurses] pour créer une IHM dans le terminal
 ** https://crates.io/crates/terminal_cli[terminal_cli] pour créer un appli CLI nteractive
 ** https://crates.io/crates/walkdir[walkdir] / https://github.com/rust-lang-nursery/lob[glob] pour chercher des fichiers dans le FS
+
+
+== Usage de l'IA
