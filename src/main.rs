@@ -1,4 +1,4 @@
-use medman::cli::{CliArguments, Commands};
+use medman::app::cli::{CliArguments, Commands};
 use medman::scan::scan;
 
 fn main() {

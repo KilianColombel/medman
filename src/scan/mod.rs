@@ -1,7 +1,7 @@
 use std::path::Path;
 use walkdir::{DirEntry, WalkDir};
 
-use crate::musicfile::MusicFile;
+use crate::files::musicfile::MusicFile;
 
 const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
 
