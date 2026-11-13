@@ -1,3 +1,5 @@
-pub mod cli;
+pub mod app;
+pub mod export;
+pub mod files;
 pub mod scan;
-pub mod musicfile;
+pub mod search;
