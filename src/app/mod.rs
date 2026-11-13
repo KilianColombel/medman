@@ -73,7 +73,7 @@ pub fn run(command: &Commands) -> Response {
     match command {
         Commands::Scan { path } => {
             let path = path.as_deref().unwrap_or(Path::new("."));
-            Response::Result(Catalog { music: scan(path) })
+            scan(path)
         }
         _ => Response::NotImplemented,
     }
