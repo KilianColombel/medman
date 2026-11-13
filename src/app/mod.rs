@@ -1,5 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use clap::Subcommand;
+
+use crate::files::catalog::Catalog;
+use crate::scan::scan;
 
 pub mod cli;
 pub mod tui;
@@ -55,4 +58,23 @@ pub enum Commands {
     Scrap {
         query: String,
     },
+}
+
+/// the result of an application command
+#[derive(Debug)]
+pub enum Response {
+    Result(Catalog),
+    NotImplemented,
+    Error
+}
+
+/// executes a command and returns its result to the interface
+pub fn run(command: &Commands) -> Response {
+    match command {
+        Commands::Scan { path } => {
+            let path = path.as_deref().unwrap_or(Path::new("."));
+            Response::Result(Catalog { music: scan(path) })
+        }
+        _ => Response::NotImplemented,
+    }
 }
