@@ -1,8 +1,7 @@
-use std::path::PathBuf;
 use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 
-#[derive(Debug)]
-#[derive(Parser)]
+#[derive(Debug, Parser)]
 pub struct CliArguments {
     #[command(subcommand)]
     pub command: Option<Commands>,
@@ -14,8 +13,7 @@ impl CliArguments {
     }
 }
 
-#[derive(Debug)]
-#[derive(Subcommand)]
+#[derive(Debug, Subcommand)]
 pub enum Commands {
     Scan {
         #[arg(long)]

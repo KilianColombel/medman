@@ -35,15 +35,31 @@ impl MusicFile {
 }
 
 impl Media for MusicFile {
-    fn path(&self) -> &Path { &self.metadata.path }
-    fn size_bytes(&self) -> Option<u64> { self.metadata.size_bytes }
-    fn modified_at(&self) -> Option<SystemTime> { self.metadata.modified_at }
+    fn path(&self) -> &Path {
+        &self.metadata.path
+    }
+    fn size_bytes(&self) -> Option<u64> {
+        self.metadata.size_bytes
+    }
+    fn modified_at(&self) -> Option<SystemTime> {
+        self.metadata.modified_at
+    }
 }
 
 impl Music for MusicFile {
-    fn title(&self) -> Option<&str> { self.title.as_deref() }
-    fn artist(&self) -> Option<&str> { self.artist.as_deref() }
-    fn album(&self) -> Option<&str> { self.album.as_deref() }
-    fn year(&self) -> Option<i32> { self.year }
-    fn duration(&self) -> Option<Duration> { self.duration }
+    fn title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+    fn artist(&self) -> Option<&str> {
+        self.artist.as_deref()
+    }
+    fn album(&self) -> Option<&str> {
+        self.album.as_deref()
+    }
+    fn year(&self) -> Option<i32> {
+        self.year
+    }
+    fn duration(&self) -> Option<Duration> {
+        self.duration
+    }
 }

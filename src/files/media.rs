@@ -11,7 +11,11 @@ pub struct FileMetadata {
 
 impl FileMetadata {
     pub fn new(path: PathBuf) -> Self {
-        Self { path, size_bytes: None, modified_at: None }
+        Self {
+            path,
+            size_bytes: None,
+            modified_at: None,
+        }
     }
 }
 

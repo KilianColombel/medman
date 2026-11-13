@@ -6,8 +6,8 @@ use crate::files::musicfile::MusicFile;
 const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
 
 fn is_supported(entry: &DirEntry) -> bool {
-    entry.path().is_file() &&
-    SUPPORTED_EXTENSIONS.contains(&entry.path().extension().unwrap().to_str().unwrap())
+    entry.path().is_file()
+        && SUPPORTED_EXTENSIONS.contains(&entry.path().extension().unwrap().to_str().unwrap())
 }
 
 pub fn scan(path: &Path) -> Vec<MusicFile> {
@@ -18,6 +18,6 @@ pub fn scan(path: &Path) -> Vec<MusicFile> {
         if is_supported(&entry) {
             music_files.push(MusicFile::new(entry.path()));
         }
-    };
+    }
     music_files
 }
