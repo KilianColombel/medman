@@ -41,9 +41,20 @@ pub trait Media {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn size_bytes_is_none_if_file_does_not_exist() {
         let meta = FileMetadata::new(PathBuf::from("ce_fichier_n_existe_pas"));
         assert_eq!(None, meta.size_bytes);
+    }
+
+    #[test]
+    fn size_bytes_is_some_if_file_exists() {
+        //i used write to generate a file that i know its size to check that size_bytes returns it 
+        let chemin = PathBuf::from("test_size_bytes.txt");
+        std::fs::write(&chemin, "hello").expect("write didn't work");
+        let meta = FileMetadata::new(chemin.clone());
+        std::fs::remove_file(&chemin).expect("remove didn't work");
+        assert_eq!(Some(5), meta.size_bytes);
     }
 }
