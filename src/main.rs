@@ -1,13 +1,14 @@
 use medman::app::{
+    App,
     cli::{CliArguments, display_result},
-    run,
 };
 use medman::error::AppError;
 
 fn main() {
     let args = CliArguments::new();
+    let mut app = App::init();
     match &args.command {
-        Some(command) => match run(command) {
+        Some(command) => match app.run(command) {
             Ok(result) => display_result(&result),
             Err(AppError::NotImplemented) => {
                 eprintln!("{} not implemented yet", command.name());
