@@ -1,8 +1,6 @@
 # Medman
 
-## November 12
-
-### Architecture discussed
+### Architecture discussed on november 12
 ```mermaid
 flowchart TD
     main["main.rs"]
@@ -57,14 +55,6 @@ pub enum Command {
 ```
 The optional `tag` and `scrap` signatures are provisional.
 
-#### The functions possible return types
-```rust
-pub enum Response<T> {
-    Res(T),
-    Matches(Catalog),
-    Error(AppError),
-}
-```
 
 #### The chosen file API to use across the program
 ```rust
@@ -102,6 +92,13 @@ pub struct Catalog<T>   { data: Vec<T> }
 Planned files :
 - `main.rs` selects the right interface
 - `app.rs` exposes `run` to both interfaces and coordinates scan, load, search and export. Both modes use the same catalog path, which we still need to choose.
+
+Planned command flow for an example command : `medman scan --path ./here`
+
+1. `main.rs` : clap parses the arguments into `Commands::Scan`
+2. `main.rs` passes the command to `app::run`
+3. `run` calls `scan` and returns the catalog in a `Result`
+4. We can then display the response
 
 ### The user interfaces
 <span style="color:gray">[Kilian Colombel]</span>
@@ -152,3 +149,17 @@ Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 `save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
 
 `load` is an internal function that reads the JSON catalog.
+
+
+#### Proposed interfaces between modules
+
+| signature |
+| --- |
+| `scan(path: &Path) -> Result<Catalog, AppError>` |
+| `search(catalog: &Catalog, query: &str) -> Result<Catalog, AppError>` |
+| `write2md(catalog: &Catalog, output: &Path) -> Result<(), AppError>` |
+| `write2m3u(catalog: &Catalog, output: &Path) -> Result<(), AppError>` |
+| `write2json(catalog: &Catalog, output: &Path) -> Result<(), AppError>` |
+| `load(path: &Path) -> Result<Catalog, AppError>` |
+| `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>` |
+| `scrap(catalog: &Catalog, query: &str) -> Result<(), AppError>` |
