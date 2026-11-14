@@ -3,6 +3,7 @@ use walkdir::{DirEntry, WalkDir};
 
 use crate::files::catalog::Catalog;
 use crate::files::musicfile::MusicFile;
+use std::fs::canonicalize;
 
 const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
 
@@ -20,6 +21,17 @@ fn is_supported(entry: &DirEntry) -> bool {
 
 pub fn scan(path: &Path) -> Catalog {
     let mut catalog: Catalog = Catalog::default();
+
+    let path = match canonicalize(path) {
+        Ok(absolute_path) => absolute_path,
+        Err(e) => {
+            eprintln!("failed in generating the absolute path : {}", e);
+            return catalog;
+        }
+    };
+
+    //so from here the path is absolute
+
     let walker = WalkDir::new(path).into_iter();
 
     for entry in walker {
