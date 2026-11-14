@@ -1,5 +1,5 @@
-use std::path::{Path, PathBuf};
 use clap::Subcommand;
+use std::path::{Path, PathBuf};
 
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
@@ -7,6 +7,9 @@ use crate::scan::scan;
 
 pub mod cli;
 pub mod tui;
+
+// Shared catalog location, pending the team's decision on storage
+const CATALOG_PATH: &str = "save/catalog.json";
 
 /// Commands available to the command-line and interactive interfaces
 ///
@@ -16,7 +19,7 @@ pub mod tui;
 /// $ medman search 'artist:"Fleetwood Mac"'
 /// $ medman write2md 'artist:"Fleetwood Mac"' --output music.md
 /// $ medman write2m3u 'artist:"Fleetwood Mac"' --output playlist.m3u
-/// $ medman write2json --output catalog.json
+/// $ medman write2json 'artist:"Fleetwood Mac"' --output catalog.json
 /// $ medman save --output catalog.json
 /// $ medman tag favorite 'artist:"Fleetwood Mac"'
 /// $ medman scrap 'artist:"Fleetwood Mac"'
@@ -44,9 +47,9 @@ pub enum Commands {
         /// Search query
         query: String,
         /// Output file path
-        #[arg(long)]
+        #[arg(long, default_value = "output.md")]
         output: PathBuf,
-        /// Enable hard export mode
+        /// Rewrite the entire output file
         #[arg(long)]
         hard: bool,
     },
@@ -57,9 +60,9 @@ pub enum Commands {
         /// Search query
         query: String,
         /// Output file path
-        #[arg(long)]
+        #[arg(long, default_value = "playlist.m3u")]
         output: PathBuf,
-        /// Enable hard export mode
+        /// Rewrite the entire output file
         #[arg(long)]
         hard: bool,
     },
@@ -67,10 +70,12 @@ pub enum Commands {
     /// Write the catalog to a JSON file
     #[command(name = "write2json")]
     Write2Json {
+        /// Search query
+        query: String,
         /// Output file path
-        #[arg(long)]
+        #[arg(long, default_value = "catalog.json")]
         output: PathBuf,
-        /// Enable hard export mode
+        /// Rewrite the entire output file
         #[arg(long)]
         hard: bool,
     },
@@ -79,9 +84,9 @@ pub enum Commands {
     #[command(name = "save")]
     Save {
         /// Output file path
-        #[arg(long)]
+        #[arg(long, default_value = "save/catalog.json")]
         output: PathBuf,
-        /// Enable hard export mode
+        /// Rewrite the entire output file
         #[arg(long)]
         hard: bool,
     },
@@ -103,13 +108,62 @@ pub enum Commands {
     },
 }
 
+impl Commands {
+    /// Returns the name used to invoke the command
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Scan { .. } => "scan",
+            Self::Search { .. } => "search",
+            Self::Write2Md { .. } => "write2md",
+            Self::Write2M3u { .. } => "write2m3u",
+            Self::Write2Json { .. } => "write2json",
+            Self::Save { .. } => "save",
+            Self::Tag { .. } => "tag",
+            Self::Scrap { .. } => "scrap",
+        }
+    }
+}
+
 /// runs a command and returns a catalog when there is one to display
 pub fn run(command: &Commands) -> Result<Option<Catalog>, AppError> {
+    // let catalog = load(Path::new(CATALOG_PATH))?;
     match command {
         Commands::Scan { path } => {
             let path = path.as_deref().unwrap_or(Path::new("."));
             Ok(Some(scan(path)))
         }
+        // Commands::Search { query } => {
+        //     let matches = search(&catalog, query)?;
+        //     Ok(Some(matches))
+        // },
+        // Commands::Write2Md { query, output, hard } => {
+        //     let matches = search(&catalog, query)?;
+        //     write2md(&matches, output, *hard)?;
+        //     Ok(None)
+        // }
+        // Commands::Write2M3u { query, output, hard } => {
+        //     let matches = search(&catalog, query)?;
+        //     write2m3u(&matches, output, *hard)?;
+        //     Ok(None)
+        // }
+        // Commands::Write2Json { query, output, hard } => {
+        //     let matches = search(&catalog, query)?;
+        //     write2json(&matches, output, *hard)?;
+        //     Ok(None)
+        // }
+        // Commands::Save { output, hard } => {
+        //     let catalog = load(Path::new(CATALOG_PATH))?;
+        //     save(&catalog, output, *hard)?;
+        //     Ok(None)
+        // }
+        // Commands::Tag { tag, query } => {
+        //     tag(&catalog, query, tag)?;
+        //     Ok(None)
+        // }
+        // Commands::Scrap { query } => {
+        //     scrap(&catalog, query)?;
+        //     Ok(None)
+        // }
         _ => Err(AppError::NotImplemented),
     }
 }
