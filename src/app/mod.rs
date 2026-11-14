@@ -1,6 +1,8 @@
 use clap::Subcommand;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
+use self::cli::{CliArguments, display_result};
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
@@ -132,8 +134,32 @@ impl App {
         App { catalog: None }
     }
 
+    /// Runs the application with the parsed arguments and returns its exit status.
+    pub fn run(&mut self, args: &CliArguments) -> ExitCode {
+        match &args.command {
+            Some(command) => match self.exec(command) {
+                Ok(result) => {
+                    display_result(&result);
+                    ExitCode::SUCCESS
+                }
+                Err(AppError::NotImplemented) => {
+                    eprintln!("{} not implemented yet", command.name());
+                    ExitCode::FAILURE
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    ExitCode::FAILURE
+                }
+            },
+            None => {
+                println!("Interactive interface not implemented yet");
+                ExitCode::SUCCESS
+            }
+        }
+    }
+
     /// Runs a command and returns a catalog when there is one to display
-    pub fn run(&mut self, command: &Commands) -> Result<Option<Catalog>, AppError> {
+    pub fn exec(&mut self, command: &Commands) -> Result<Option<Catalog>, AppError> {
         match command {
             Commands::Scan { path } => {
                 let path = path.as_deref().unwrap_or(Path::new("."));
