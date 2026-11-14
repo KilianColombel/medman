@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
+use serde::{Serialize, Deserialize};
 
 use super::media::{FileMetadata, Media};
 
@@ -11,7 +12,7 @@ pub trait Music: Media {
     fn duration(&self) -> Option<Duration>;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MusicFile {
     pub metadata: FileMetadata,
     pub title: Option<String>,
