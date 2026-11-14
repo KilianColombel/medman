@@ -1,11 +1,30 @@
-use std::io;
 use std::fs::File;
 use std::path::Path;
 use serde_json::to_writer_pretty;
 use crate::files::catalog::Catalog;
-use crate::files::musicfile::MusicFile;
+use crate::error::AppError;
 
+/// Writes a catalog to a JSON file.
 ///
+/// If "hard" is "true", the file is created (or overwritten) with the content of "catalog".
+///
+/// If "hard" is "false" and the file already exists, the existing catalog
+/// is loaded and only the music files whose path is not already present
+/// are added. If the file does not exist, it behaves like "hard = true".
+///
+/// # Errors
+///
+/// Returns an ["AppError"] if the file cannot be created, read or written, or if the existing JSON is invalid.
+///
+/// # Examples
+///
+/// ```no_run
+/// let catalog = Catalog::default();
+/// // Overwrite the file
+/// write2json(&catalog, Path::new("catalog.json"), true).unwrap();
+/// // Add only the new music files
+/// write2json(&catalog, Path::new("catalog.json"), false).unwrap();
+/// ```
 pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), AppError> {
     let file : File;
     if hard {
@@ -29,7 +48,18 @@ pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(),
     return Ok(())
 }
 
+/// Loads a catalog from a JSON file.
 ///
+/// # Errors
+///
+/// Returns an ["AppError"] if the file does not exist, cannot be read, or does not contain a valid catalog.
+///
+/// # Examples
+///
+/// ```no_run
+/// let catalog = load(Path::new("catalog.json")).unwrap();
+/// println!("{} music files", catalog.music.len());
+/// ```
 pub fn load(path: &Path) -> Result<Catalog, AppError> {
     let file = File::open(path)?;
     let cat : Catalog = serde_json::from_reader(file)?;
