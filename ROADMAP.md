@@ -157,9 +157,9 @@ Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 | --- |
 | `scan(path: &Path) -> Result<Catalog, AppError>` |
 | `search(catalog: &Catalog, query: &str) -> Result<Catalog, AppError>` |
-| `write2md(catalog: &Catalog, output: &Path) -> Result<(), AppError>` |
-| `write2m3u(catalog: &Catalog, output: &Path) -> Result<(), AppError>` |
-| `write2json(catalog: &Catalog, output: &Path) -> Result<(), AppError>` |
+| `write2md(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>` |
+| `write2m3u(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>` |
+| `write2json(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>` |
 | `load(path: &Path) -> Result<Catalog, AppError>` |
 | `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>` |
 | `scrap(catalog: &Catalog, query: &str) -> Result<(), AppError>` |
