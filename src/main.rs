@@ -1,11 +1,18 @@
-use medman::app::{cli::{display_response, CliArguments}, run};
+use medman::app::{
+    cli::{CliArguments, display_result},
+    run,
+};
 
 fn main() {
     let args = CliArguments::new();
-    println!("{:?}", args);
-
     match &args.command {
-        Some(command) => display_response(&run(command)),
+        Some(command) => match run(command) {
+            Ok(result) => display_result(&result),
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        },
         None => {} // exec tui
     }
 }
