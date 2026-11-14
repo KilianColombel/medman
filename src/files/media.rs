@@ -11,18 +11,27 @@ pub struct FileMetadata {
 }
 
 impl FileMetadata {
-    /// Builds the metadata of a file, reading its size from the disk.
-    /// If the size cannot be read, `size_bytes` is set to `None`.
+    /// Builds the metadata of a file, reading its size and modification date from the disk.
+    /// If a value cannot be read, it is set to `None`.
     pub fn new(path: PathBuf) -> Self {
-        let size_bytes = match metadata(&path) {
+        let infos_meta = metadata(&path);
+        let size_bytes = match &infos_meta {
             Ok(info) => Some(info.len()),
             // No error message here: unreadable entries are already reported by scan (walkdir).
+            Err(_) => None,
+        };
+
+        let modified_at = match &infos_meta {
+            Ok(info) => match info.modified() {
+                Ok(date) => Some(date),
+                Err(_) => None,
+            },
             Err(_) => None,
         };
         Self {
             path,
             size_bytes,
-            modified_at: None,
+            modified_at,
         }
     }
 }
@@ -50,7 +59,7 @@ mod tests {
 
     #[test]
     fn size_bytes_is_some_if_file_exists() {
-        //i used write to generate a file that i know its size to check that size_bytes returns it 
+        //i used write to generate a file that i know its size to check that size_bytes returns it
         let chemin = PathBuf::from("test_size_bytes.txt");
         std::fs::write(&chemin, "hello").expect("write didn't work");
         let meta = FileMetadata::new(chemin.clone());
