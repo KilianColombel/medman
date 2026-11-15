@@ -1,9 +1,6 @@
 use super::Commands;
 use crate::files::catalog::Catalog;
-use clap::{
-    Parser,
-    error::{ContextKind, ErrorKind},
-};
+use clap::Parser;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -16,19 +13,8 @@ pub struct CliArguments {
 }
 
 impl CliArguments {
-    pub fn new() -> CliArguments {
-        match CliArguments::try_parse() {
-            Ok(arguments) => arguments,
-            Err(error) => {
-                if error.kind() == ErrorKind::InvalidSubcommand {
-                    if let Some(command) = error.get(ContextKind::InvalidSubcommand) {
-                        eprintln!("{command} not recognized");
-                        std::process::exit(2);
-                    }
-                }
-                error.exit()
-            }
-        }
+    pub fn new() -> Self {
+        Self::parse()
     }
 }
 
