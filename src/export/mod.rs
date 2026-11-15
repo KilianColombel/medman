@@ -4,6 +4,9 @@ use serde_json::to_writer_pretty;
 use crate::files::catalog::Catalog;
 use crate::files::musicfile::MusicFile;
 use crate::error::AppError;
+use std::time::Duration;
+use std::fs::OpenOptions;
+use std::io::Write;
 
 /// Writes a catalog to a JSON file.
 ///
@@ -52,6 +55,75 @@ pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(),
     }
     return Ok(())
 }
+
+/// Formats a duration as `HH:MM:SS`.
+fn format_duration(d: &Duration) -> String {
+    let total = d.as_secs();
+    let h = total / 3600;
+    let m = (total % 3600) / 60;
+    let s = total % 60;
+    return format!("{:02}:{:02}:{:02}", h, m, s)
+}
+
+/// Writes a catalog to a Markdown file as a table.
+///
+/// If "hard" is "true", the file is created (or overwritten) with a table
+/// header followed by one row per music file.
+///
+/// If "hard" is "false" and the file already exists, the rows are appended
+/// at the end of the file without rewriting the header. Duplicates are kept.
+/// If the file does not exist, it behaves like "hard = true".
+///
+/// Missing fields are written as "N/A".
+///
+/// # Errors
+///
+/// Returns an ["AppError"] if the file cannot be created, opened or written.
+///
+/// # Examples
+///
+/// ```no_run
+/// use std::path::Path;
+/// use medman::export::write2md;
+/// use medman::files::catalog::Catalog;
+///
+/// let catalog = Catalog::default();
+/// // Overwrite the file
+/// write2md(&catalog, Path::new("catalog.md"), true).unwrap();
+/// // Append new rows at the end
+/// write2md(&catalog, Path::new("catalog.md"), false).unwrap();
+/// ```
+pub fn write2md(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), AppError> {
+    let mut file : File;
+    if hard {
+        file = File::create(output)?;
+        writeln!(file, "| Title | Artist | Album | Year | Duration |")?;
+        writeln!(file, "| --- | --- | --- | --- | --- |")?;
+    }   
+    else {
+        if output.exists(){
+            file = OpenOptions::new().append(true).open(output)?;
+        }
+        else {
+            write2md(catalog, output, true)?;
+            return Ok(())
+        }
+    }
+    for m in &catalog.music {
+        let title = m.title.as_deref().unwrap_or("N/A");
+        let artist = m.artist.as_deref().unwrap_or("N/A");
+        let album = m.album.as_deref().unwrap_or("N/A");
+        let year = m.year.map(|x| x.to_string()).unwrap_or(String::from("N/A"));
+        let duration = m.duration.map(|x| format_duration(&x)).unwrap_or(String::from("N/A"));
+        writeln!(file, "| {} | {} | {} | {} | {} |", title, artist, album, year, duration)?;
+    }
+    return Ok(())
+}
+
+pub fn write2m3u(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), AppError> {
+    todo!()
+}
+
 
 /// Loads a catalog from a JSON file.
 ///
@@ -145,4 +217,33 @@ mod tests {
         assert_eq!(cat.music[0].title, ld.music[0].title);
     }
 
+    #[test]
+    fn t_format_duration() {
+        // Test of the format HH:MM:SS
+        assert_eq!("01:02:05", format_duration(&Duration::from_secs(3725)));
+        // Test of a zero duration
+        assert_eq!("00:00:00", format_duration(&Duration::from_secs(0)));
+    }
+
+    #[test]
+    fn t_w2md() {
+        let cat = test_cat();
+        let path = Path::new("test_md.md");
+
+        // When hard == true
+        write2md(&cat, path, true).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the header and the 2 music
+        assert_eq!(4, content.lines().count());
+        // Test of the first title
+        assert!(content.contains("Dreams"));
+
+        // When hard == false
+        write2md(&cat, path, false).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the 2 new music added at the end
+        assert_eq!(6, content.lines().count());
+    }
 }
