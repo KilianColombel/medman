@@ -89,16 +89,48 @@ pub struct Catalog<T>   { data: Vec<T> }
 ### The app itself
 <span style="color:gray">[Kilian Colombel]</span>
 
-Planned files :
-- `main.rs` selects the right interface
-- `app.rs` exposes `run` to both interfaces and coordinates scan, load, search and export. Both modes use the same catalog path, which we still need to choose.
+- `main.rs` parses arguments with clap, creates an `App` and starts the selected interface.
+- `app.rs` owns the in-memory catalog. `App::exec` is the command entry point for the CLI and the planned TUI.
 
-Planned command flow for an example command : `medman scan --path ./here`
+### Planned application command flow
 
-1. `main.rs` : clap parses the arguments into `Commands::Scan`
-2. `main.rs` passes the command to `app::run`
-3. `run` calls `scan` and returns the catalog in a `Result`
-4. We can then display the response
+#### CLI mode
+
+```mermaid
+sequenceDiagram
+    participant main as main.rs
+    participant CLI as cli.rs
+    participant App
+
+    main->>CLI: cli::run(app, command)
+
+        CLI->>App: exec(command)
+        App-->>CLI: Result
+
+    Note over CLI: print result
+    CLI-->>main: exit code
+```
+
+#### Interactive mode
+
+```mermaid
+sequenceDiagram
+    participant main as main.rs
+    participant TUI as tui.rs
+    participant App
+
+    main->>TUI: tui::run(app)
+
+        loop until the user quits
+            TUI->>TUI: display TUI & read input
+            TUI->>App: exec(command)
+            App-->>TUI: Result
+        end
+
+    TUI-->>main: exit code
+```
+
+cf. [mermaid sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html)
 
 ### The user interfaces
 <span style="color:gray">[Kilian Colombel]</span>

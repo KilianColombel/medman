@@ -1,7 +1,5 @@
 use std::path::Path;
-use std::process::ExitCode;
 
-use super::cli::{CliArguments, display_result};
 use super::commands::Commands;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
@@ -16,30 +14,6 @@ impl App {
     /// Method to create the App
     pub fn init() -> Self {
         App { catalog: None }
-    }
-
-    /// Runs the application with the parsed arguments and returns its exit status.
-    pub fn run(&mut self, args: &CliArguments) -> ExitCode {
-        match &args.command {
-            Some(command) => match self.exec(command) {
-                Ok(result) => {
-                    display_result(&result);
-                    ExitCode::SUCCESS
-                }
-                Err(AppError::NotImplemented) => {
-                    eprintln!("{} not implemented yet", command.name());
-                    ExitCode::FAILURE
-                }
-                Err(error) => {
-                    eprintln!("{error}");
-                    ExitCode::FAILURE
-                }
-            },
-            None => {
-                println!("Interactive interface not implemented yet");
-                ExitCode::SUCCESS
-            }
-        }
     }
 
     /// Runs a command and returns a catalog when there is one to display

@@ -1,8 +1,12 @@
-use medman::app::{App, cli::CliArguments};
+use medman::app::{App, cli, tui};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let args = CliArguments::new();
+    let args = cli::CliArguments::new();
     let mut app = App::init();
-    app.run(&args)
+
+    match args.command.as_ref() {
+        Some(command) => cli::run(&mut app, command),
+        None => tui::run(&mut app),
+    }
 }
