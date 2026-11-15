@@ -1,6 +1,7 @@
 use std::path::Path;
 use walkdir::{DirEntry, WalkDir};
 
+use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::files::musicfile::MusicFile;
 use std::fs::canonicalize;
@@ -19,16 +20,10 @@ fn is_supported(entry: &DirEntry) -> bool {
     }
 }
 
-pub fn scan(path: &Path) -> Catalog {
+pub fn scan(path: &Path) -> Result<Catalog, AppError> {
     let mut catalog: Catalog = Catalog::default();
 
-    let path = match canonicalize(path) {
-        Ok(absolute_path) => absolute_path,
-        Err(e) => {
-            eprintln!("failed in generating the absolute path : {}", e);
-            return catalog;
-        }
-    };
+    let path = canonicalize(path)?;
 
     //so from here the path is absolute
 
@@ -40,7 +35,7 @@ pub fn scan(path: &Path) -> Catalog {
             Ok(entry) => entry,
             //if walker had a problem for example permission was refused we pass to the next element of the iterator
             Err(e) => {
-                eprintln!("Problem with walkdir : {}", e);
+                eprintln!("skipping this file, it can't be read : {}", e);
                 continue;
             }
         };
@@ -49,7 +44,7 @@ pub fn scan(path: &Path) -> Catalog {
             catalog.music.push(MusicFile::new(entry.path()));
         }
     }
-    catalog
+    Ok(catalog)
 }
 
 #[cfg(test)]
@@ -66,13 +61,19 @@ mod tests {
         std::fs::write(&path, "hello").expect("write failed");
         let catalog = scan(&path);
         std::fs::remove_file(path).expect("failed to remove the created file");
-        assert_eq!(0, catalog.music.len());
+        assert_eq!(
+            0,
+            catalog
+                .expect("scan failed on a file without extension")
+                .music
+                .len()
+        );
     }
 
     #[test]
-    fn should_not_panic_on_unreadable_path() {
+    fn should_return_error_on_unreadable_path() {
         let catalog = scan(Path::new("this_folder_doesnt_exist"));
-        assert_eq!(0, catalog.music.len());
+        assert_eq!(true, catalog.is_err());
     }
 
     #[test]
@@ -82,6 +83,12 @@ mod tests {
             .expect("error i couldn't create the mp3 file");
         let catalog = scan(&path);
         std::fs::remove_file(path).expect("error i couldn't remove the mp3 file");
-        assert_eq!(true, catalog.music[0].metadata.path.is_absolute());
+        assert_eq!(
+            true,
+            catalog.expect("scan failed on a relative path").music[0]
+                .metadata
+                .path
+                .is_absolute()
+        );
     }
 }

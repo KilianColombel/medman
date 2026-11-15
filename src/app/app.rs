@@ -32,7 +32,7 @@ impl App {
         match command {
             Commands::Scan { path } => {
                 let path = path.as_deref().unwrap_or(Path::new("."));
-                let catalog = scan(path);
+                let catalog = scan(path)?;
                 self.catalog = Some(catalog.clone());
                 Ok(Some(catalog))
             }
