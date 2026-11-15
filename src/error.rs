@@ -17,7 +17,7 @@ pub enum AppError {
 /// implement the Error trait for AppError
 impl std::error::Error for AppError {}
 
-/// implement trait to use "?" with AppError
+/// implement trait to use "?" with AppError::IoErrors
 /// fn load(path: &Path) -> Result<String, AppError> {
 ///     let content = std::fs::read_to_string(path)?;
 ///     Ok(content)
