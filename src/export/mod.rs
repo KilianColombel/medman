@@ -120,8 +120,58 @@ pub fn write2md(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), A
     return Ok(())
 }
 
+/// Writes a catalog to an M3U playlist file.
+///
+/// If "hard" is "true", the file is created (or overwritten) with the
+/// "#EXTM3U" header followed by two lines per music file: an "#EXTINF"
+/// line with the duration and "artist - title", then the file path.
+///
+/// If "hard" is "false" and the file already exists, the music files are
+/// appended at the end without rewriting the header. Duplicates are kept.
+/// If the file does not exist, it behaves like "hard = true".
+///
+/// An unknown duration is written as "-1" and missing fields are left empty.
+///
+/// # Errors
+///
+/// Returns an ["AppError"] if the file cannot be created, opened or written.
+///
+/// # Examples
+///
+/// ```no_run
+/// use std::path::Path;
+/// use medman::export::write2m3u;
+/// use medman::files::catalog::Catalog;
+///
+/// let catalog = Catalog::default();
+/// // Overwrite the playlist
+/// write2m3u(&catalog, Path::new("playlist.m3u"), true).unwrap();
+/// // Append new music at the end
+/// write2m3u(&catalog, Path::new("playlist.m3u"), false).unwrap();
+/// ```
 pub fn write2m3u(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), AppError> {
-    todo!()
+    let mut file : File;
+    if hard {
+        file = File::create(output)?;
+        writeln!(file, "#EXTM3U")?;
+    }
+    else {
+        if output.exists() {
+            file = OpenOptions::new().append(true).open(output)?;
+        }
+        else {
+            write2m3u(catalog, output, true)?;
+            return Ok(())
+        }
+    }
+    for m in &catalog.music {
+        let title = m.title.as_deref().unwrap_or("");
+        let artist = m.artist.as_deref().unwrap_or("");
+        let duration = m.duration.map(|x| x.as_secs() as i64).unwrap_or(-1);
+        writeln!(file, "#EXTINF:{},{} - {}", duration, artist, title)?;
+        writeln!(file, "{}", m.metadata.path.display())?;
+    }
+    return Ok(())
 }
 
 
@@ -245,5 +295,29 @@ mod tests {
 
         // Test of the 2 new music added at the end
         assert_eq!(6, content.lines().count());
+    }
+    
+    #[test]
+    fn t_w2m3u() {
+        let cat = test_cat();
+        let path = Path::new("test_m3u.m3u");
+
+        // When hard == true
+        write2m3u(&cat, path, true).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the header and 2 lines per music
+        assert_eq!(5, content.lines().count());
+        // Test of the first music with an unknown duration
+        assert!(content.contains("#EXTINF:-1,Fleetwood Mac - Dreams"));
+        // Test of the first path
+        assert!(content.contains("music/dreams.mp3"));
+
+        // When hard == false
+        write2m3u(&cat, path, false).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the 2 new music added at the end
+        assert_eq!(9, content.lines().count());
     }
 }
