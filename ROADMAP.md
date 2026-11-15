@@ -89,16 +89,52 @@ pub struct Catalog<T>   { data: Vec<T> }
 ### The app itself
 <span style="color:gray">[Kilian Colombel]</span>
 
-Planned files :
-- `main.rs` selects the right interface
-- `app.rs` exposes `run` to both interfaces and coordinates scan, load, search and export. Both modes use the same catalog path, which we still need to choose.
+- `main.rs` parses arguments with clap and creates an `App` to call `App::run`
+- `app.rs` owns the files catalog within `App`. The method `App::run` chooses the interface and `App::exec` runs the command
 
-Planned command flow for an example command : `medman scan --path ./here`
+### Planned application command flow
 
-1. `main.rs` : clap parses the arguments into `Commands::Scan`
-2. `main.rs` passes the command to `app::run`
-3. `run` calls `scan` and returns the catalog in a `Result`
-4. We can then display the response
+#### CLI mode
+
+```mermaid
+sequenceDiagram
+    participant main as main.rs
+    participant App
+    participant CLI as cli.rs
+
+    main->>App: run(args)
+    App->>CLI: cli::run(app, command)
+
+        CLI->>App: exec(command)
+        App-->>CLI: Result
+
+    Note over CLI: print result
+    CLI-->>App: exit code
+    App-->>main: exit code
+```
+
+#### Interactive mode
+
+```mermaid
+sequenceDiagram
+    participant main as main.rs
+    participant App
+    participant TUI as tui.rs
+
+    main->>App: run(args)
+    App->>TUI: tui::run(app)
+
+        loop until the user quits
+            TUI->>TUI: display TUI & read input
+            TUI->>App: exec(command)
+            App-->>TUI: Result
+        end
+
+    TUI-->>App: exit code
+    App-->>main: exit code
+```
+
+cf. [mermaid sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html)
 
 ### The user interfaces
 <span style="color:gray">[Kilian Colombel]</span>
@@ -153,13 +189,14 @@ Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
 #### Proposed interfaces between modules
 
-| signature |
-| --- |
-| `scan(path: &Path) -> Result<Catalog, AppError>` |
-| `search(catalog: &Catalog, query: &str) -> Result<Catalog, AppError>` |
-| `write2md(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>` |
-| `write2m3u(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>` |
-| `write2json(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>` |
-| `load(path: &Path) -> Result<Catalog, AppError>` |
-| `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>` |
-| `scrap(catalog: &Catalog, query: &str) -> Result<(), AppError>` |
+| signature                                                                           |
+| ---                                                                                 |
+| `scan(path: &Path) -> Result<Catalog, AppError>`                                    |
+| `search(catalog: &Catalog, query: &str) -> Result<Catalog, AppError>`               |
+| `write2md(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`    |
+| `write2m3u(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`   |
+| `write2json(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`  |
+| `save(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`        |
+| `load(path: &Path) -> Result<Catalog, AppError>`                                    |
+| `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>`            |
+| `scrap(catalog: &Catalog, query: &str) -> Result<(), AppError>`                     |
