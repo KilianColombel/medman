@@ -2,6 +2,7 @@ use std::fs::File;
 use std::path::Path;
 use serde_json::to_writer_pretty;
 use crate::files::catalog::Catalog;
+use crate::files::musicfile::MusicFile;
 use crate::error::AppError;
 
 /// Writes a catalog to a JSON file.
@@ -19,6 +20,10 @@ use crate::error::AppError;
 /// # Examples
 ///
 /// ```no_run
+/// use std::path::Path;
+/// use medman::export::write2json;
+/// use medman::files::catalog::Catalog;
+///
 /// let catalog = Catalog::default();
 /// // Overwrite the file
 /// write2json(&catalog, Path::new("catalog.json"), true).unwrap();
@@ -57,6 +62,10 @@ pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(),
 /// # Examples
 ///
 /// ```no_run
+/// use std::path::Path;
+/// use medman::export::load;
+/// use medman::files::catalog::Catalog;
+///
 /// let catalog = load(Path::new("catalog.json")).unwrap();
 /// println!("{} music files", catalog.music.len());
 /// ```
