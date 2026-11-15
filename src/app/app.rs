@@ -1,6 +1,9 @@
 use std::path::Path;
+use std::process::ExitCode;
 
+use super::cli::{self, CliArguments};
 use super::commands::Commands;
+use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
@@ -14,6 +17,14 @@ impl App {
     /// Method to create the App
     pub fn init() -> Self {
         App { catalog: None }
+    }
+
+    /// Starts the interface selected by the parsed arguments.
+    pub fn run(&mut self, args: &CliArguments) -> ExitCode {
+        match &args.command {
+            Some(command) => cli::run(self, command),
+            None => tui::run(self),
+        }
     }
 
     /// Runs a command and returns a catalog when there is one to display

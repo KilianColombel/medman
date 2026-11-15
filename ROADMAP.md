@@ -89,8 +89,8 @@ pub struct Catalog<T>   { data: Vec<T> }
 ### The app itself
 <span style="color:gray">[Kilian Colombel]</span>
 
-- `main.rs` parses arguments with clap, creates an `App` and starts the selected interface.
-- `app.rs` owns the in-memory catalog. `App::exec` is the command entry point for the CLI and the planned TUI.
+- `main.rs` parses arguments with clap and creates an `App` to call `App::run`
+- `app.rs` owns the files catalog within `App`. The method `App::run` chooses the interface and `App::exec` runs the command
 
 ### Planned application command flow
 
@@ -99,16 +99,18 @@ pub struct Catalog<T>   { data: Vec<T> }
 ```mermaid
 sequenceDiagram
     participant main as main.rs
-    participant CLI as cli.rs
     participant App
+    participant CLI as cli.rs
 
-    main->>CLI: cli::run(app, command)
+    main->>App: run(args)
+    App->>CLI: cli::run(app, command)
 
         CLI->>App: exec(command)
         App-->>CLI: Result
 
     Note over CLI: print result
-    CLI-->>main: exit code
+    CLI-->>App: exit code
+    App-->>main: exit code
 ```
 
 #### Interactive mode
@@ -116,10 +118,11 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant main as main.rs
-    participant TUI as tui.rs
     participant App
+    participant TUI as tui.rs
 
-    main->>TUI: tui::run(app)
+    main->>App: run(args)
+    App->>TUI: tui::run(app)
 
         loop until the user quits
             TUI->>TUI: display TUI & read input
@@ -127,7 +130,8 @@ sequenceDiagram
             App-->>TUI: Result
         end
 
-    TUI-->>main: exit code
+    TUI-->>App: exit code
+    App-->>main: exit code
 ```
 
 cf. [mermaid sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html)
