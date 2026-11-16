@@ -32,9 +32,8 @@ impl App {
         match command {
             Commands::Scan { path } => {
                 let path = path.as_deref().unwrap_or(Path::new("."));
-                let catalog = scan(path)?;
-                self.catalog = Some(catalog.clone());
-                Ok(Some(catalog))
+                self.catalog = Some(scan(path)?);
+                Ok(self.catalog.as_ref())
             }
             // TODO: uncomment those branches once the functions are implemented
             // Commands::Search { query } => {
