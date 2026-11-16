@@ -25,7 +25,7 @@ impl CliArguments {
 pub fn run(app: &mut App, command: &Commands) -> ExitCode {
     match app.exec(command) {
         Ok(result) => {
-            display_result(&result);
+            display_result(result);
             ExitCode::SUCCESS
         }
         Err(AppError::NotImplemented) => {
@@ -40,7 +40,7 @@ pub fn run(app: &mut App, command: &Commands) -> ExitCode {
 }
 
 /// Displays a successful command result in the terminal
-pub fn display_result(result: &Option<Catalog>) {
+pub fn display_result(result: Option<&Catalog>) {
     match result {
         Some(catalog) => {
             for music_file in &catalog.music {

@@ -27,14 +27,13 @@ impl App {
         }
     }
 
-    /// Runs a command and returns a catalog when there is one to display
-    pub fn exec(&mut self, command: &Commands) -> Result<Option<Catalog>, AppError> {
+    /// Runs a command and borrows the catalog held by the app when there is one to display.
+    pub fn exec(&mut self, command: &Commands) -> Result<Option<&Catalog>, AppError> {
         match command {
             Commands::Scan { path } => {
                 let path = path.as_deref().unwrap_or(Path::new("."));
-                let catalog = scan(path);
-                self.catalog = Some(catalog.clone());
-                Ok(Some(catalog))
+                self.catalog = Some(scan(path));
+                Ok(self.catalog.as_ref())
             }
             // TODO: uncomment those branches once the functions are implemented
             // Commands::Search { query } => {
