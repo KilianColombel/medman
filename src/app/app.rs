@@ -27,8 +27,8 @@ impl App {
         }
     }
 
-    /// Runs a command and returns a catalog when there is one to display
-    pub fn exec(&mut self, command: &Commands) -> Result<Option<Catalog>, AppError> {
+    /// Runs a command and borrows the catalog held by the app when there is one to display.
+    pub fn exec(&mut self, command: &Commands) -> Result<Option<&Catalog>, AppError> {
         match command {
             Commands::Scan { path } => {
                 let path = path.as_deref().unwrap_or(Path::new("."));
