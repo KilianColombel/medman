@@ -396,12 +396,50 @@ Let's break this down :
 ## The scan engine
 <span style="color:gray">[Amel Talbi]</span>
 
-Planned files : `scan.rs`, `musicfile.rs`, `media.rs`
+Files : `src/scan/mod.rs`, `src/files/media.rs`, `src/files/musicfile.rs`
 
-- `media.rs` : the shared types (`Media`, `Music`, `Image`, `Catalog`), written first because every part uses them.
-- `musicfile.rs` : `MusicFile` and its constructor `new`, implementing `Media` and `Music`.
-- `scan.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It skips unsupported files (e.g. `LICENSE`) and reads the ID3 tags. The application passes the `Catalog` to `write2json`.
-- Duration : computed at the end, `None` until then.
+- `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't.
+- `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`.
+- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It keeps only `.mp3` files and skips the others (e.g. `LICENSE`). The application passes the `Catalog` to `write2json`.
+- Still to do : read the ID3 tags (title, artist, album, year) and the duration. They are `None` for now.
+
+#### How scan works
+```mermaid
+flowchart TD
+    start["scan(path)"]
+    abs["canonicalize(path)"]
+    err["Err(AppError)"]
+    walk["WalkDir: next entry"]
+    skip["eprintln! and skip"]
+    check{"is_supported?<br>file + .mp3"}
+    newmusic["MusicFile::new(path)"]
+    push["MusicFile: metadata + tags at None<br>catalog.music.push"]
+    done["Ok(catalog)"]
+
+    subgraph fm["FileMetadata::new(path) in media.rs"]
+        meta["fs::metadata(path)"]
+        some["size_bytes = Some(len)<br>modified_at = Some(date)"]
+        none["size_bytes = None<br>modified_at = None"]
+        meta -->|Ok| some
+        meta -->|Err| none
+    end
+
+    start --> abs
+    abs -->|path not found| err
+    abs -->|absolute path| walk
+    walk -->|Err: unreadable| skip
+    skip --> walk
+    walk -->|Ok entry| check
+    check -->|no, e.g. LICENSE| walk
+    check -->|yes| newmusic
+    newmusic --> meta
+    some --> push
+    none --> push
+    push --> walk
+    walk -->|no more entries| done
+```
+
+`canonicalize` turns the given path into an absolute one (it also resolves `.`, `..` and symbolic links). So the same file always gets the same path, wherever medman is run from: paths stored in the JSON catalog stay valid, and comparing two paths is a simple `==`. If the path does not exist, it fails right away and `scan` returns `Err(AppError)`.
 
 ## The search engine
 <span style="color:gray">[Anies Ouali]</span>
