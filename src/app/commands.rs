@@ -1,5 +1,22 @@
 use clap::Subcommand;
 use std::path::PathBuf;
+use clap::Parser;
+
+#[derive(Debug, Parser)]
+#[command(
+    about = "Manage a collection of media files",
+    long_about = "Manage a collection of media files"
+)]
+pub struct CliArguments {
+    #[command(subcommand)]
+    pub command: Option<Commands>,
+}
+
+impl CliArguments {
+    pub fn new() -> Self {
+        Self::parse()
+    }
+}
 
 /// Commands available to the command-line and interactive interfaces
 ///

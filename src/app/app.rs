@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use super::cli::{self, CliArguments};
-use super::commands::Commands;
+use super::cli::self;
+use super::commands::{Commands, CliArguments};
 use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
@@ -11,24 +11,32 @@ use crate::scan::scan;
 /// Holds the catalog for an application session.
 pub struct App {
     catalog: Option<Catalog>,
+    command: Option<Commands>,
 }
 
 impl App {
     /// Method to create the App
     pub fn init() -> Self {
-        App { catalog: None }
+        Self {
+            catalog: None,
+            command: CliArguments::new().command,
+        }
     }
 
     /// Starts the interface selected by the parsed arguments.
-    pub fn run(&mut self, args: &CliArguments) -> ExitCode {
-        match &args.command {
-            Some(command) => cli::run(self, command),
-            None => tui::run(self),
+    pub fn run(&mut self) -> ExitCode {
+        match self.command {
+            Some(_) => cli::run(self),
+            None => tui::run(self)
         }
     }
 
     /// Runs a command and borrows the catalog held by the app when there is one to display.
-    pub fn exec(&mut self, command: &Commands) -> Result<Option<&Catalog>, AppError> {
+    pub fn exec(&mut self) -> Result<Option<&Catalog>, AppError> {
+        let command = match &self.command {
+            Some(c) => c,
+            _ => return Err(AppError::NoCommand)
+        };
         match command {
             Commands::Scan { path } => {
                 let path = path.as_deref().unwrap_or(Path::new("."));
