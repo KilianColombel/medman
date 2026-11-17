@@ -1,5 +1,7 @@
 use std::process::ExitCode;
 
+mod input;
+
 use super::App;
 
 /// The entry point for the interactive interface
