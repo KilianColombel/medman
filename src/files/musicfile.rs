@@ -1,6 +1,8 @@
+use id3::{Tag, TagLike};
+use mp3_duration;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
-use serde::{Serialize, Deserialize};
 
 use super::media::{FileMetadata, Media};
 
@@ -24,13 +26,44 @@ pub struct MusicFile {
 
 impl MusicFile {
     pub fn new(path: &Path) -> Self {
+        let tag = match Tag::read_from_path(path) {
+            Ok(t) => Some(t),
+            Err(_) => None,
+        };
+
+        let duree = match mp3_duration::from_path(path) {
+            Ok(d) => Some(d),
+            Err(_) => None,
+        };
+
         Self {
             metadata: FileMetadata::new(path.to_path_buf()),
-            title: None,
-            artist: None,
-            album: None,
-            year: None,
-            duration: None,
+            title: match &tag {
+                Some(t) => match t.title() {
+                    Some(st) => Some(st.to_string()),
+                    None => None,
+                },
+                None => None,
+            },
+            artist: match &tag {
+                Some(t) => match t.artist() {
+                    Some(st) => Some(st.to_string()),
+                    None => None,
+                },
+                None => None,
+            },
+            album: match &tag {
+                Some(t) => match t.album() {
+                    Some(st) => Some(st.to_string()),
+                    None => None,
+                },
+                None => None,
+            },
+            year: match &tag {
+                Some(t) => t.year(),
+                None => None,
+            },
+            duration: duree,
         }
     }
 }
@@ -62,5 +95,25 @@ impl Music for MusicFile {
     }
     fn duration(&self) -> Option<Duration> {
         self.duration
+    }
+}
+
+#[cfg(test)]
+
+mod tests {
+    use super::*;
+
+    #[test]
+    fn should_read_tags_of_test_files_with_tags() {
+        let path = Path::new("tests/media/MC Borrow - Some ou None.mp3");
+        let musc = MusicFile::new(path);
+        assert_eq!(Some("Some ou None"), musc.title());
+    }
+    #[test]
+
+    fn should_put_none_to_tags_of_test_files_without_tags() {
+        let path = Path::new("tests/media/sans-tags.mp3");
+        let musc = MusicFile::new(path);
+        assert_eq!(None, musc.title());
     }
 }
