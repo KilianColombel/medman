@@ -8,6 +8,8 @@ pub enum AppError {
     IoError(io::Error),
     /// the user gave an ill-formed query
     WrongQuery,
+    /// no command was provided for the application
+    NoCommand,
     /// the requested command is not implemented
     NotImplemented,
     /// a json serialization or deserialization failed
@@ -42,6 +44,7 @@ impl fmt::Display for AppError {
         match self {
             Self::IoError(error) => write!(f, "{error}"),
             Self::WrongQuery => write!(f, "Invalid query"),
+            Self::NoCommand => write!(f, "No command selected"),
             Self::NotImplemented => write!(f, "Command not implemented yet"),
             Self::JsonError(error) => write!(f, "{error}"),
         }

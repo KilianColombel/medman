@@ -1,16 +1,16 @@
 # Medman
 
-### Architecture discussed on november 12
+## Planned global modules architecture
 ```mermaid
 flowchart TD
-    main["main.rs"]
-    CLI["cli.rs"]
-    TUI["tui.rs"]
-    app["app.rs"]
-    scan["scan.rs"]
-    search["search.rs"]
-    export["export.rs"]
-    enrich["enrich.rs 
+    main["main"]
+    CLI["cli"]
+    TUI["tui"]
+    app["app"]
+    scan["scan"]
+    search["search"]
+    export["export"]
+    enrich["enrich 
             (scrap & tag)"]
 
     main -->|with arguments| CLI
@@ -23,9 +23,9 @@ flowchart TD
     app --> enrich
 ```
 
-#### How the catalog works
+#### The catalog
 
- The catalog (Catalog) holds one list per file type: music, images. scan builds it from the folder and returns it; app saves it to JSON with write2json, and load rebuilds it from the JSON later, without scanning again. At first, scan only fills music and images stay empty (planned as a bonus)
+ The catalog (`Catalog`) is a struct that holds and represents the files in the library. It has one list per file type : music, images, etc. `scan` builds it from the folder and returns it. Another function `write2json` saves it to JSON. `load` rebuilds it from the JSON later, without scanning again. Typically, if the user enters the command `search`, the local folder won't be scanned, because we would have already saved the library to JSON.
 
 #### Typical use cases in terminal
 
@@ -36,12 +36,12 @@ flowchart TD
 
 ma version : 
 
-medman search ... loads the saved catalog and runs the query on it (no new scan).
+`medman search [command]` loads the saved catalog and runs the query on it (no new scan).
 
 
-### Proposed Rust interface
-
+## Proposed Rust interface
 #### The commands that will be implemented
+
 ```rust
 pub enum Command {
     Scan      { path : PathBuf },
@@ -53,10 +53,11 @@ pub enum Command {
     Scrap     { query: String },
 }
 ```
-The optional `tag` and `scrap` signatures are provisional.
+The optional `tag` and `scrap` signatures are provisional since their implementation is not yet discussed as they are optional.
 
 
 #### The chosen file API to use across the program
+
 ```rust
 
 pub trait Media {
@@ -80,21 +81,99 @@ pub trait Image: Media {
 pub struct FileMetadata { path, size_bytes }
 pub struct MusicFile    { metadata, title, artist, album, year, duration }
 pub struct ImageFile    { metadata, dimensions }
-pub struct Catalog<T>   { data: Vec<T> }
+pub struct Catalog   { music: Vec<MusicFile> }
 
 ```
 
 `MusicFile` and `ImageFile` each implement `Media` and their respective `Music`, or `Image` trait.
 
-### The app itself
-<span style="color:gray">[Kilian Colombel]</span>
+## The medman app itself <span style="color:gray">[Kilian Colombel]</span>
+#### Core architecture
 
-- `main.rs` parses arguments with clap and creates an `App` to call `App::run`
-- `app.rs` owns the files catalog within `App`. The method `App::run` chooses the interface and `App::exec` runs the command
+My main goal was to create a unified place to run all the commands. The chart below shows how a given command will flow through the program to use the other functions made in separate modules written elsewhere in the program. This place will be `App::exec` which calls functions from the other modules and returns the result, wrapped in a `Result<Option<Catalog>, AppError>` to use with the cli or tui.
 
-### Planned application command flow
+```mermaid
+---
+title: Application core
+config:
+    layout: dagre
+---
+flowchart TB
+    Main["main()"]
+    subgraph App["App"]
+        direction TB
+        Run["App::run"]
+        CLI["cli::run"]
+        TUI["tui::run"]
+        Exec["App::exec"]
+    end
+    subgraph Modules["other modules"]
+        direction LR
+        Scan["scan()"]
+        Search["search()"]
+        Other["..."]
+    end
+    Catalog[("App.catalog")]
 
-#### CLI mode
+    Main --> Run
+    Run -->|provides command| CLI
+    Run -->|no command| TUI
+    CLI --> Exec
+    TUI --> Exec
+    Exec -->|stores / reads| Catalog
+    Exec -->|calls| Modules
+    Scan ~~~ Search
+    Search ~~~ Other
+```
+
+This system can be implemented using an object oriented programming approach. Here, `App` would own the catalog throughout the program lifetime, and its method `App::exec` will edit that catalog instead of giving a mutable reference around the program. This way, in the interactive interface, the user will be able to run a scan, then search the new stored library in the catalog, then save a playlist, etc. without ever leaving the program. 
+
+```mermaid
+classDiagram
+    direction TB
+    class App {
+        catalog: Option~Catalog~
+        +init() App
+        +run(args: &CliArguments) ExitCode
+        +exec(command: &Commands) Result
+    }
+    class CliArguments {
+        command: Option~Commands~
+        +new() CliArguments
+    }
+    class Commands {
+        <<enum>>
+        Scan
+        Search
+        Write2Md
+        Write2M3u
+        Write2Json
+        Save
+        Tag
+        Scrap
+        +name() str
+    }
+    class Catalog {
+        music: Vec~MusicFile~
+    }
+    class AppError {
+        <<enum>>
+        IoError
+        WrongQuery
+        NotImplemented
+    }
+
+    App *-- Catalog : owns
+    CliArguments *-- Commands : contains
+    App ..> CliArguments : selects interface
+    App ..> Commands : executes
+    App ..> AppError : returns
+```
+
+## The user interfaces <span style="color:gray">[Kilian Colombel]</span>
+#### Planned application command flow
+
+In CLI mode :
 
 ```mermaid
 sequenceDiagram
@@ -113,7 +192,7 @@ sequenceDiagram
     App-->>main: exit code
 ```
 
-#### Interactive mode
+In interactive mode :
 
 ```mermaid
 sequenceDiagram
@@ -134,27 +213,235 @@ sequenceDiagram
     App-->>main: exit code
 ```
 
-cf. [mermaid sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html)
+### Proposed TUI architecture
+#### The MVC architecture
 
-### The user interfaces
-<span style="color:gray">[Kilian Colombel]</span>
+To create an interactive terminal user interface, the ideal would be to create something similar to what is done in usual graphical interfaces development. The MVC (model view controller) architecture, used in these cases, allows developers to separate an application into three main components:
+1. the view, which represents what the user sees on the screen
+2. the controller, which handles user interactions between the model and the view.
+3. the model, which manages the app's logic and communicates with the backend.
+```mermaid
+---
+title: MVC architecture
+config:
+  layout: dagre
+---
 
-Planned files : 
-- `cli.rs` : manages the terminal inputs directely as arguments of the binary file
-- `tui.rs` : manages the display of an interactive interface in the terminal
+flowchart LR
+    subgraph frontend
+        V[View]@{ shape: browser }
+        C[Controller]
+        M[Model]
+    end
+    B[Backend]
+
+    V e1@--> |1|  C
+    C e2@--> |2|  M
+    M e3@--> |5|  V
+    M e4@--> |3| B
+    B e5@--> |4| M
+
+    e1@{ animation: fast }
+    e2@{ animation: fast }
+    e3@{ animation: fast }
+    e4@{ animation: fast }
+    e5@{ animation: fast }
+```
+[Ratatui](https://crates.io/crates/ratatui) uses [immediate mode rendering](https://ratatui.rs/concepts/rendering/), meaning that that the TUI keeps its state between events and draws the current page from that state on each render. The Ratatui [documentation](https://ratatui.rs/concepts/application-patterns/) describes three possible application patterns to implement the library with :
+1. [Elm architecture](https://ratatui.rs/concepts/application-patterns/the-elm-architecture/) : it separates the application into three things : a model that holds its state; an update function that changes this state in response to events; and a view that displays the current state.
+2. [Component architecture](https://ratatui.rs/concepts/application-patterns/component-architecture/) : it uses pre-made "components" (structs) to reuse them as elements for the UI. Each one of them implements traits to unify the code.
+3. [Flux](https://ratatui.rs/concepts/application-patterns/flux-architecture/) : It uses a "dispatcher" that is useful in async event-driven architectures, which is out of scope here.
+
+#### The TUI architecture
+
+In our context, we will aim to combine an Elm architecture with reusable components. Here is the proposed interactive terminal architecture that is supposed to adapt to the current medman architecture.  
+
+```mermaid
+---
+title: Elm + components architecture adapted for medman
+config:
+    layout: dagre
+---
+flowchart TD
+    User[User]@{ shape: person }
+    App["App::exec"]
+
+    subgraph TUI["Termnial User Interface"]
+        I[Input]
+        U[Update]
+        S["TUI state<br/>(cf. TuiState)"]
+        V[View]
+    end
+
+    subgraph C["UI components (examples)"]
+        direction TB
+        R[ResultPage]
+        F[FormPage]
+        E[ErrorPage]
+        L[ResultList]
+        P[Page]
+    end
+
+    User -->|input::read| I
+    I -->|Action| U
+    U -->|"Commands"| App
+    App -->|"Result"| U
+    U -->|changes the state| S
+    S ~~~ V
+    V -->|reads the page| S
+    V -->|displays| User
+    V -->|renders if active| P
+    R -->|uses| L
+    F -->|uses| L
+    P --> F
+    P --> E
+    P --> R
+```
+
+#### Planned pages and components UML structure
+
+```mermaid
+classDiagram
+    direction TB
+    class TuiState {
+        current: Page
+        shouldQuit: bool
+        +update(action, app)
+    }
+    class Action {
+        <<enum>>
+        Quit
+        Accept
+        Up
+        Down
+        Backspace
+        Character(char)
+        Continue
+    }
+    class Page {
+        <<enum>>
+        Menu
+        Form
+        Result
+        Error
+    }
+    class MenuPage {
+        selected: usize
+    }
+    class FormPage {
+        kind: FormKind
+        fields: Vec~FormField~
+        selectedField: usize
+        queryRes: Option~QueryResult~
+        +edit(action)
+        +submit()
+    }
+    class FormKind {
+        <<enum>>
+        Scan
+        Search
+        Write2Md
+        Write2M3u
+        Write2Json
+        Save
+        Tag
+        Scrap
+    }
+    class FormField {
+        title: String
+        value: FieldValue
+        +edit(action)
+    }
+    class FieldValue {
+        <<enum>>
+        Text(String)
+        Boolean(bool)
+        Choice(Vec~String~, usize)
+    }
+    class ResultPage {
+        summary: String
+        result: Option~ResultList~
+    }
+    class ErrorPage{
+        error: AppError
+    }
+    class ResultList {
+        rows: Vec~String~
+        selected: usize
+        +from_catalog(catalog)
+        +move_selection(action)
+    }
+
+    TuiState "1" *-- "1" Page : active page
+    Page *-- MenuPage
+    Page *-- FormPage
+    Page *-- ResultPage
+    Page *-- ErrorPage
+    FormField *-- FieldValue
+    FormPage *-- ResultList : ex. search preview
+    ResultPage *-- ResultList : ex. results
+    TuiState ..> Action : handles
+    FormPage *-- FormKind : describes command
+    FormPage *-- FormField
+```
+Let's break this down :
+- `TuiState` : stores the current state of the interactive interface and updates its own state through a `TuiState::update()` method.
+- The user input will be managed in a separate module with a `input::read()` function that will return the `Action` that the user chose.
+- `Page` : describes a type of page that our TUI can display (`MainPage`, `FormPage`, `ResultPage`, `ErrorPage`)
+- `FormPages` : are used to let the user fill in the optional command arguments and options. It needs a `FormField` to get the right information which are stored in a `FieldValue` enum. There is a `FormKind` for every possible command of medman.
+- `ResultPage` : will show the list of files that were returned by a given function.
+- `ErrorPage` : displays an error.
 
 
-### The scan engine
+## The scan engine
 <span style="color:gray">[Amel Talbi]</span>
 
-Planned files : `scan.rs`, `musicfile.rs`, `media.rs`
+Files : `src/scan/mod.rs`, `src/files/media.rs`, `src/files/musicfile.rs`
 
-- `media.rs` : the shared types (`Media`, `Music`, `Image`, `Catalog`), written first because every part uses them.
-- `musicfile.rs` : `MusicFile` and its constructor `new`, implementing `Media` and `Music`.
-- `scan.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It skips unsupported files (e.g. `LICENSE`) and reads the ID3 tags. The application passes the `Catalog` to `write2json`.
-- Duration : computed at the end, `None` until then.
+- `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't.
+- `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`.
+- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It keeps only `.mp3` files and skips the others (e.g. `LICENSE`). The application passes the `Catalog` to `write2json`.
+- Still to do : read the ID3 tags (title, artist, album, year) and the duration. They are `None` for now.
 
-### The search engine
+#### How scan works
+```mermaid
+flowchart TD
+    start["scan(path)"]
+    abs["canonicalize(path)"]
+    err["Err(AppError)"]
+    walk["WalkDir: next entry"]
+    skip["eprintln! and skip"]
+    check{"is_supported?<br>file + .mp3"}
+    newmusic["MusicFile::new(path)"]
+    push["MusicFile: metadata + tags at None<br>catalog.music.push"]
+    done["Ok(catalog)"]
+
+    subgraph fm["FileMetadata::new(path) in media.rs"]
+        meta["fs::metadata(path)"]
+        some["size_bytes = Some(len)<br>modified_at = Some(date)"]
+        none["size_bytes = None<br>modified_at = None"]
+        meta -->|Ok| some
+        meta -->|Err| none
+    end
+
+    start --> abs
+    abs -->|path not found| err
+    abs -->|absolute path| walk
+    walk -->|Err: unreadable| skip
+    skip --> walk
+    walk -->|Ok entry| check
+    check -->|no, e.g. LICENSE| walk
+    check -->|yes| newmusic
+    newmusic --> meta
+    some --> push
+    none --> push
+    push --> walk
+    walk -->|no more entries| done
+```
+
+`canonicalize` turns the given path into an absolute one (it also resolves `.`, `..` and symbolic links). So the same file always gets the same path, wherever medman is run from: paths stored in the JSON catalog stay valid, and comparing two paths is a simple `==`. If the path does not exist, it fails right away and `scan` returns `Err(AppError)`.
+
+## The search engine
 <span style="color:gray">[Anies Ouali]</span>
 
 The application loads the JSON catalog and calls `search`, which parses the query and returns a filtered `Catalog`. Music records are checked with `matches_music(file: &impl Music, query: &Query) -> bool`. The filter `artist:"Fleetwood Mac"` requires a matching artist tag.
@@ -177,7 +464,7 @@ We aim to create a syntax that understands the following tokens :
 
 An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 
-### The export engine
+## The export engine
 <span style="color:gray">[Alban Vautier]</span>
 
 Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
