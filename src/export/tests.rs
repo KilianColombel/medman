@@ -3,6 +3,7 @@ pub mod tools;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::musicfile::MusicFile;
 
     // Test catalogue
     fn test_cat() -> Catalog{
@@ -122,5 +123,39 @@ mod tests {
 
         // Test of the 2 new music added at the end
         assert_eq!(9, content.lines().count());
+    }
+
+    #[test]
+    fn t_export_format() {
+        let cat = test_cat();
+
+        // When format == Markdown
+        let name = format!("test_format.{}", ExportFormat::Markdown.extension());
+        let path = Path::new(&name);
+        ExportFormat::Markdown.write(&cat, path, true).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the markdown header
+        assert!(content.contains("| Title |"));
+
+        // When format == M3u
+        let name = format!("test_format.{}", ExportFormat::M3u.extension());
+        let path = Path::new(&name);
+        ExportFormat::M3u.write(&cat, path, true).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the m3u header
+        assert!(content.starts_with("#EXTM3U"));
+
+        // When format == Json
+        let name = format!("test_format.{}", ExportFormat::Json.extension());
+        let path = Path::new(&name);
+        ExportFormat::Json.write(&cat, path, true).unwrap();
+        let ld = load(path).unwrap();
+
+        // Test of the same number of music
+        assert_eq!(cat.music.len(), ld.music.len());
+        // Test of the json extension
+        assert_eq!("json", ExportFormat::Json.extension());
     }
 }

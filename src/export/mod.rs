@@ -4,9 +4,41 @@ use crate::error::AppError;
 use std::path::Path;
 use crate::files::catalog::Catalog;
 
-pub enum ExportFormat { Markdown, M3u, Json }
+/// Output formats available to export a catalog.
+///
+/// Each format knows how to write a catalog to a file and which file
+/// extension it uses.
+pub enum ExportFormat {
+    /// Markdown table, see [`write2md`]. 
+    Markdown, 
+    /// M3U playlist readable by media players like VLC, see [`write2m3u`].
+    M3u, 
+    /// JSON file that can be loaded again with [`load`], see [`write2json`].
+    Json 
+}
+
 
 impl ExportFormat {
+    /// Writes "catalog" to "output" using this format.
+    ///
+    /// If "hard" is "true", the file is replaced. Otherwise the content is
+    /// added to the existing file (see each "write2*" function for details).
+    ///
+    /// # Errors
+    ///
+    /// Returns an ["AppError"] if the file cannot be created, opened,
+    /// read or written.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use std::path::Path;
+    /// use medman::export::ExportFormat;
+    /// use medman::files::catalog::Catalog;
+    ///
+    /// let catalog = Catalog::default();
+    /// ExportFormat::Markdown.write(&catalog, Path::new("catalog.md"), true).unwrap();
+    /// ```
     pub fn write(&self, catalog : &Catalog, output : &Path, hard : bool) -> Result<(), AppError> {
         match self {
             ExportFormat::Markdown => return write2md(catalog, output, hard),
@@ -15,6 +47,16 @@ impl ExportFormat {
         }
     }
 
+    /// Returns the file extension of this format, without the dot.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use medman::export::ExportFormat;
+    ///
+    /// assert_eq!(ExportFormat::Markdown.extension(), "md");
+    /// assert_eq!(ExportFormat::M3u.extension(), "m3u");
+    /// ```
     pub fn extension(&self) -> &str {
         match self {
             ExportFormat::Markdown => return "md",

@@ -2,7 +2,6 @@ use std::fs::File;
 use std::path::Path;
 use serde_json::to_writer_pretty;
 use crate::files::catalog::Catalog;
-use crate::files::musicfile::MusicFile;
 use crate::error::AppError;
 use std::time::Duration;
 use std::fs::OpenOptions;
