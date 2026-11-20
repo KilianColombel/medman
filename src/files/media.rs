@@ -1,9 +1,10 @@
 use std::fs::metadata;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+use serde::{Serialize, Deserialize};
 
 /// Information shared by media files.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMetadata {
     pub path: PathBuf,
     pub size_bytes: Option<u64>,

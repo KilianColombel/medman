@@ -12,6 +12,8 @@ pub enum AppError {
     NoCommand,
     /// the requested command is not implemented
     NotImplemented,
+    /// a json serialization or deserialization failed
+    JsonError(serde_json::Error),
 }
 
 /// implement the Error trait for AppError
@@ -28,6 +30,13 @@ impl From<io::Error> for AppError {
     }
 }
 
+/// convert serde_json errors into AppError to use "?"
+impl From<serde_json::Error> for AppError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::JsonError(error)
+    }
+}
+
 /// displays a custom message for the error
 /// structure seen on https://stackoverflow.com/questions/78866960/how-to-implement-display-for-a-trait
 impl fmt::Display for AppError {
@@ -37,6 +46,7 @@ impl fmt::Display for AppError {
             Self::WrongQuery => write!(f, "Invalid query"),
             Self::NoCommand => write!(f, "No command selected"),
             Self::NotImplemented => write!(f, "Command not implemented yet"),
+            Self::JsonError(error) => write!(f, "{error}"),
         }
     }
 }

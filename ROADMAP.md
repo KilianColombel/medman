@@ -469,10 +469,34 @@ An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 
 Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
-`save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
-
 `load` is an internal function that reads the JSON catalog.
 
+#### Planned `save` command :
+
+`save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
+
+```mermaid
+flowchart TB
+    S[medman save] --> S0["(no option)<br/>user/catalog.json"]
+    S --> SF["--format [fmt]<br/>./auto_name.fmt"]
+    S --> SO["--output [path]<br/>path/to/new/file.*"]
+    S --> SP["playlist [name]<br/>exports the playlist<br/>(--format, --output, --hard)"]
+    S -.-> SH["--hard<br/>replaces the file<br/>(otherwise appends)"]
+```
+
+#### Planned `playlist` command :
+
+`playlist` is a command...
+
+```mermaid
+flowchart TB
+    P[medman playlist] --> PL["list (or nothing)<br/>shows all playlists"]
+    P --> PN["new [name]<br/>write2json of the current catalog<br/>into user/playlists/<br/>error if it already exists"]
+    P --> PA["add [name]<br/>error if it does not exist"]
+    PA --> PA1["no query<br/>TUI: current catalog<br/>CLI: error"]
+    PA --> PA2["[query]<br/>runs search then adds"]
+    P --> PD["delete [name]<br/>deletes the playlist<br/>no confirmation"]
+```
 
 #### Proposed interfaces between modules
 
