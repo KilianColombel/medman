@@ -190,11 +190,11 @@ Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
 ```mermaid
 flowchart TB
-    S[save] --> S0["(sans option)<br/>user/catalog.json"]
-    S --> SF["--format [fmt]<br/>./nom_auto.fmt"]
+    S[medman save] --> S0["(no option)<br/>user/catalog.json"]
+    S --> SF["--format [fmt]<br/>./auto_name.fmt"]
     S --> SO["--output [path]<br/>path/to/new/file.*"]
-    S --> SP["playlist [name]<br/>exporte la playlist<br/>(--format, --output, --hard)"]
-    S -.-> SH["--hard<br/>remplace le fichier<br/>(sinon ajout)"]
+    S --> SP["playlist [name]<br/>exports the playlist<br/>(--format, --output, --hard)"]
+    S -.-> SH["--hard<br/>replaces the file<br/>(otherwise appends)"]
 ```
 
 #### Planned `playlist` command :
@@ -203,12 +203,12 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    P[playlist] --> PL["list (ou rien)<br/>affiche les playlists"]
-    P --> PN["new [name]<br/>write2json du catalogue courant<br/>dans user/playlists/<br/>erreur si existe déjà"]
-    P --> PA["add [name]<br/>erreur si inexistante"]
-    PA --> PA1["sans query<br/>TUI : catalogue courant<br/>CLI : erreur"]
-    PA --> PA2["[query]<br/>search puis ajout"]
-    P --> PD["delete [name]<br/>supprime la playlist<br/>sans confirmation"]
+    P[medman playlist] --> PL["list (or nothing)<br/>shows all playlists"]
+    P --> PN["new [name]<br/>write2json of the current catalog<br/>into user/playlists/<br/>error if it already exists"]
+    P --> PA["add [name]<br/>error if it does not exist"]
+    PA --> PA1["no query<br/>TUI: current catalog<br/>CLI: error"]
+    PA --> PA2["[query]<br/>runs search then adds"]
+    P --> PD["delete [name]<br/>deletes the playlist<br/>no confirmation"]
 ```
 
 #### Proposed interfaces between modules
