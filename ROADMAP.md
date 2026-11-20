@@ -186,7 +186,7 @@ Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
 #### Planned `save` command :
 
-`save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
+`save` writes the current catalog to a file. Without option, it is saved as JSON in the user data directory (catalog.json). With `--format`, it is exported as Markdown, M3U or JSON in the current directory, or to the path given with `--output`. By default new content is added to the existing file; `--hard` replaces it. save playlist [name] exports a playlist with the same options.
 
 ```mermaid
 flowchart TB
@@ -199,7 +199,7 @@ flowchart TB
 
 #### Planned `playlist` command :
 
-`playlist` is a command...
+`playlist` manages playlists stored as JSON catalogs in the user data directory (`playlists/`). `playlist list` (or `playlist` alone) shows all saved playlists. `playlist new [name]` creates a playlist from the current catalog; it fails if the name already exists. `playlist add [name] [query]` runs the query and adds the matching music to the playlist; without a query, the TUI adds the current catalog and the CLI returns an error. `playlist delete [name]` removes the playlist without confirmation. To play a playlist in an external player, export it with `save playlist [name] --format m3u`.
 
 ```mermaid
 flowchart TB
