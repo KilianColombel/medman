@@ -401,7 +401,8 @@ Files : `src/scan/mod.rs`, `src/files/media.rs`, `src/files/musicfile.rs`
 - `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't.
 - `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`.
 - `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It keeps only `.mp3` files and skips the others (e.g. `LICENSE`). The application passes the `Catalog` to `write2json`.
-- Still to do : read the ID3 tags (title, artist, album, year) and the duration. They are `None` for now.
+- `MusicFile::new` reads the ID3 tags (title, artist, album, year) with the `id3` crate and the duration with `mp3-duration`. If a file has no tags or its duration can't be read, the field stays `None`.
+- Still to do (optional) : `scrap`, to fetch the missing tags online so that fewer fields stay `None`.
 
 #### How scan works
 ```mermaid
@@ -413,7 +414,7 @@ flowchart TD
     skip["eprintln! and skip"]
     check{"is_supported?<br>file + .mp3"}
     newmusic["MusicFile::new(path)"]
-    push["MusicFile: metadata + tags at None<br>catalog.music.push"]
+    push["catalog.music.push"]
     done["Ok(catalog)"]
 
     subgraph fm["FileMetadata::new(path) in media.rs"]
@@ -422,6 +423,22 @@ flowchart TD
         none["size_bytes = None<br>modified_at = None"]
         meta -->|Ok| some
         meta -->|Err| none
+    end
+
+    subgraph id3["ID3 tags in musicfile.rs"]
+        tag["Tag::read_from_path(path)"]
+        tagok["title, artist, album, year<br>= values found in the tag"]
+        tagnone["title, artist, album, year = None"]
+        tag -->|Ok| tagok
+        tag -->|Err: no tags| tagnone
+    end
+
+    subgraph dur["Duration in musicfile.rs"]
+        mp3["mp3_duration::from_path(path)"]
+        durok["duration = Some(d)"]
+        durnone["duration = None"]
+        mp3 -->|Ok| durok
+        mp3 -->|Err| durnone
     end
 
     start --> abs
@@ -433,8 +450,12 @@ flowchart TD
     check -->|no, e.g. LICENSE| walk
     check -->|yes| newmusic
     newmusic --> meta
-    some --> push
-    none --> push
+    some --> tag
+    none --> tag
+    tagok --> mp3
+    tagnone --> mp3
+    durok --> push
+    durnone --> push
     push --> walk
     walk -->|no more entries| done
 ```
