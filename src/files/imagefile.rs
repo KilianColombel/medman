@@ -16,7 +16,8 @@ impl ImageFile {
     pub fn new(path: &Path) -> Self {
         Self {
             metadata: FileMetadata::new(path.to_path_buf()),
-            dimensions: None, // TODO: implement dimension fetching
+            // we read the width and height with the image crate, .ok() gives None if the file can't be read as an image
+            dimensions: image::image_dimensions(path).ok(),
         }
     }
 }
