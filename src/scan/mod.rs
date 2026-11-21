@@ -6,8 +6,12 @@ use crate::files::catalog::Catalog;
 use crate::files::musicfile::MusicFile;
 use std::fs::canonicalize;
 
+/// File extensions kept by `scan`
 const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
 
+
+/// Returns `true` if the entry is a file whose extension is supported,
+/// `false` otherwise (for example  a directory or a file without extension).
 fn is_supported(entry: &DirEntry) -> bool {
     // we check if the file has an extension
     match entry.path().extension() {
@@ -20,6 +24,9 @@ fn is_supported(entry: &DirEntry) -> bool {
     }
 }
 
+/// Walks `path` recursively and builds a `Catalog` with the supported files it finds.
+/// Returns `Err(AppError)` if the path does not exist.
+/// Entries that can't be read are skipped with a message on stderr.
 pub fn scan(path: &Path) -> Result<Catalog, AppError> {
     let mut catalog: Catalog = Catalog::default();
 
