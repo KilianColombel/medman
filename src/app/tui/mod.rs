@@ -2,7 +2,7 @@ mod input;
 mod pages;
 
 use self::input::Action;
-use self::pages::result::{self, ResultTab};
+use self::pages::result::{self, ResultPageState};
 
 use color_eyre::Result;
 use ratatui::widgets::{Block, BorderType, Padding};
@@ -18,7 +18,7 @@ enum Page {
 struct TuiState<'cat> {
     page: Page,
     catalog: Option<&'cat Catalog>,
-    result_tab: ResultTab,
+    result: ResultPageState,
 }
 
 impl<'cat> TuiState<'cat> {
@@ -26,10 +26,12 @@ impl<'cat> TuiState<'cat> {
         Self {
             page: Page::Result,
             catalog,
-            result_tab: ResultTab::Music,
+            result: ResultPageState::new(catalog),
         }
     }
 }
+
+// ---------------- tui logic ---------------------
 
 /// The entry point for the interactive interface
 /// Implementation seen on : https://www.youtube.com/watch?v=ZTbxXpyqpQ0
@@ -41,7 +43,7 @@ pub fn run(app: &mut App) -> Result<()> {
     color_eyre::install()?;
 
     let terminal = ratatui::init();
-    let result = tui_engine(terminal, &mut state);
+    let result = state_manager(terminal, &mut state);
 
     ratatui::restore();
 
@@ -49,27 +51,34 @@ pub fn run(app: &mut App) -> Result<()> {
 }
 
 /// Manages the cycling through the Pages
-fn tui_engine(mut terminal: DefaultTerminal, state: &mut TuiState) -> Result<()> {
+fn state_manager(mut terminal: DefaultTerminal, state: &mut TuiState) -> Result<()> {
     loop {
-        terminal.draw(|frame| render(frame, state))?; // anonymous function adapting render() to draw()
+        terminal.draw(|frame| render(frame, state))?; // anonymous function adapting render() to draw() with current state
         match input::read()? {
             Action::Back => break,
-            Action::Left => state.result_tab = state.result_tab.previous(),
-            Action::Right => state.result_tab = state.result_tab.next(),
+            Action::Left => state.result.previous_tab(),
+            Action::Right => state.result.next_tab(),
+            Action::Up => state.result.move_selection(state.catalog, -1),
+            Action::Down => state.result.move_selection(state.catalog, 1),
             _ => (),
         }
     }
     Ok(())
 }
 
+// ---------------- rendering ---------------------
+
 /// Manages the render top level frame for the tui
 /// Chooses the correct page to render on the terminal
-fn render(frame: &mut Frame, state: &TuiState) {
-
+fn render(frame: &mut Frame, state: &mut TuiState) {
     let area = frame.area();
 
     let (musics, images, videos) = match state.catalog {
-        Some(catalog) => (catalog.music.len(), catalog.images.len(), catalog.videos.len()),
+        Some(catalog) => (
+            catalog.music.len(),
+            catalog.images.len(),
+            catalog.videos.len(),
+        ),
         None => (0, 0, 0),
     };
 
@@ -83,6 +92,6 @@ fn render(frame: &mut Frame, state: &TuiState) {
     frame.render_widget(block, area);
 
     match state.page {
-        Page::Result => result::render(frame, content_area, state.catalog, state.result_tab),
+        Page::Result => result::render(frame, content_area, state.catalog, &mut state.result),
     }
 }
