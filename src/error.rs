@@ -12,6 +12,8 @@ pub enum AppError {
     NotImplemented,
     /// a json serialization or deserialization failed
     JsonError(serde_json::Error),
+    /// if no catalog was loaded in self.catalog
+    NoCatalog,
 }
 
 /// implement the Error trait for AppError
@@ -44,6 +46,7 @@ impl fmt::Display for AppError {
             Self::WrongQuery => write!(f, "Invalid query"),
             Self::NotImplemented => write!(f, "Command not implemented yet"),
             Self::JsonError(error) => write!(f, "{error}"),
+            Self::NoCatalog => write!(f, "No catalog loaded, run scan first"),
         }
     }
 }

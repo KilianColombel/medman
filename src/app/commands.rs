@@ -73,12 +73,18 @@ pub enum Commands {
     /// Save the catalog to a JSON file
     #[command(name = "save")]
     Save {
+        /// Format file type
+        #[arg(long, default_value = "json")]
+        format: String,
         /// Output file path
         #[arg(long, default_value = "save/catalog.json")]
         output: PathBuf,
         /// Rewrite the entire output file
         #[arg(long)]
         hard: bool,
+        /// Playlist to fetch catalog from
+        #[arg(long)]
+        playlist: String,
     },
 
     /// Add a tag to matching media

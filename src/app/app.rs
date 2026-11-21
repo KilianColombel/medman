@@ -7,6 +7,7 @@ use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
+use crate::export::{write2json, write2m3u, write2md};
 
 /// Holds the catalog for an application session.
 pub struct App {
@@ -36,6 +37,12 @@ impl App {
                 self.catalog = Some(catalog.clone());
                 Ok(Some(catalog))
             }
+            Commands::Write2Json { query, output, hard } => {
+                let catalog = self.catalog.as_ref().ok_or(AppError::NoCatalog)?;
+                let matches = search(catalog, query)?;
+                write2json(&matches, output, *hard)?;
+                Ok(None)
+            }
             // TODO: uncomment those branches once the functions are implemented
             // Commands::Search { query } => {
             //     let catalog = self.load_catalog()?;
@@ -54,17 +61,10 @@ impl App {
             //     write2m3u(&matches, output, *hard)?;
             //     Ok(None)
             // }
-            // Commands::Write2Json { query, output, hard } => {
-            //     let catalog = self.load_catalog()?;
-            //     let matches = search(catalog, query)?;
-            //     write2json(&matches, output, *hard)?;
-            //     Ok(None)
-            // }
-            // Commands::Save { output, hard } => {
-            //     let catalog = self.load_catalog()?;
-            //     save(catalog, output, *hard)?;
-            //     Ok(None)
-            // }
+            // Commands::Save { format, output, hard, playlist } => {
+                //    savefor(query, format, output, hard, playlist);
+                //Ok(None)
+            //}
             // Commands::Tag { tag, query } => {
             //     let catalog = self.load_catalog()?;
             //     tag(catalog, query, tag)?;
