@@ -82,20 +82,18 @@ impl Parser{
 #[cfg(test)]
 mod tests {
     use super::*;
+    
     #[test]
-    fn test_parser_is_loaded() {
-    assert_eq!(2 + 2, 4);
-      }
-    #[test]
-    fn parse_simple_filter() {
-        assert_eq!(
-            Parser::parse(r#"artist:"Fleetwood Mac""#),
-            Query::Filter {
-                field: Field::Artist,
-                value: Value::Contains("Fleetwood Mac".into())
-            }
-        );
-    }
+     fn parse_simple_filter() {
+     assert_eq!(
+        Parser::parse(r#"artist:"Fleetwood Mac""#).unwrap(),
+        Query::Filter {
+            field: Field::Artist,
+            value: Value::Contains("Fleetwood Mac".into())
+        }
+      );
+     }
+
 
     #[test]
     fn parse_two_filters_without_operator_is_error() {

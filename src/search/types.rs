@@ -1,38 +1,48 @@
-//il faut choisir un type de valauer fixe(enum) pour la requête
-// à fin d'éviter les errreurs de frappe et gérer chaque champ correctement
+
+// Use a fixed enum type for query fields
+// to prevent typos and handle each field correctly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Field { // les seuls champs autorisés (les tags)
+pub enum Field {
+    // The only allowed fields (tags).
     Title,
     Artist,
     Album,
     Duration,
 }
-// les façons pour comparer les valeurs(dans les tags des fichiers avec la requete)
+
+// Different ways to compare values
+// (file tags with the query values).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
-    Contains(String), // contient la val
-    Equal(String),// est égal à la val (!)
-    Joker(String),// correspond à la val avec des jokers *(***string***)
-    Range { // la durée est dans l'intervalle (start,end)
+    Contains(String), // Contains the value, regardless of letter order.
+    Equal(String),    // Exactly matches the value (!).
+    Joker(String),    // Matches a value using wildcards (***string***); order matters.
+    Range {            // The duration is within an interval (start TO end).
         start: Option<String>,
         end: Option<String>,
     },
 }
 
-/// Arbre logique de la requête : une condition simple (`Filter`) ou une combinaison (`And`, `Or`, `Not`).
+/// Logical query tree: a simple condition (`Filter`)
+// or a combination of conditions (`And`, `Or`, `Not`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Query {
-    Filter { // champ:valeur
+    Filter {
         field: Field,
         value: Value,
     },
     And(Box<Query>, Box<Query>), // (query1 && query2)
-    Or(Box<Query>, Box<Query>), // (query1 || query2)
-    Not(Box<Query>), // (!query)
+    Or(Box<Query>, Box<Query>),  // (query1 || query2)
+    Not(Box<Query>),             // (!query)
 }
+
 /*
-Sans Box, Rust essaie de calculer la taille en mémoire de Query en ajoutant la taille d'une Query
- à l'intérieur d'elle-meme -> taille infinie, le compilateur refuse de compiler.
- donc avec box :
- on range  Query sur le tas derriére un pointeur (taille:8 octets sur 64 bits) et on peut donc compiler.
+Without Box, Rust would try to calculate the size of Query
+by including another Query inside itself, resulting in an infinite size.
+The compiler would reject this.
+
+With Box:
+Query is stored on the heap, behind a pointer
+(8 bytes on a 64-bit system), giving it a finite size
+and allowing the code to compile.
 */
