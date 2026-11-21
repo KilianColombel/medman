@@ -23,8 +23,16 @@ impl App {
     pub fn run(&mut self) -> ExitCode {
         match CliArguments::new().command {
             Some(command) => cli::run(self, command),
-            None => tui::run(self)
+            None => match tui::run(self) {
+                Ok(()) => ExitCode::SUCCESS,
+                _ => ExitCode::FAILURE
+            }
         }
+    }
+
+    /// Catalog getter for app
+    pub fn catalog(&self) -> Option<&Catalog> {
+        self.catalog.as_ref()
     }
 
     /// Runs a command and borrows the catalog held by the app when there is one to display.
