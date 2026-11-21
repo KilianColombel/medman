@@ -1,10 +1,12 @@
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use super::cli::self;
 use super::commands::{Commands, CliArguments};
 use super::tui;
 use crate::error::AppError;
-use crate::files::catalog::Catalog;
+use crate::files::catalog::{self, Catalog};
+use crate::scan::scan;
 
 /// Holds the catalog for an application session.
 pub struct App {
@@ -28,8 +30,25 @@ impl App {
     /// Runs a command and borrows the catalog held by the app when there is one to display.
     pub fn exec(&mut self, command: Commands) -> Result<Option<&Catalog>, AppError> {
         match command {
-            Commands::Scan { path } => {
-                Err(AppError::NotImplemented)
+            Commands::Scan {path} => {
+                // if the user gives a path of a folder, we pass it to scan
+                let folder = match path {
+                    Some(p)=>p,
+                    // if he didn't give a path, we consider the folder where he is as the folder he wants to scan
+                    None => PathBuf::from("."),
+                };
+                // we call scan, which returns a Result<Catalog, AppError> for this folder
+                let catalog = match scan(&folder) {
+                    Ok(c) => Some(c) ,
+                    Err(e) => return Err(e),
+                };
+
+                //normally we should call here write2json ,not done for now 
+
+                // we set the catalog field of App to the catalog we got from scan, with all the information
+                self.catalog = catalog;
+                // exec should return a Result<Option<&Catalog>, AppError>, that's why I added as_ref()                
+                Ok(self.catalog.as_ref())
             }
             Commands::Search { query } => {
                 Err(AppError::NotImplemented)

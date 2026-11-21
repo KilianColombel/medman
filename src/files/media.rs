@@ -1,6 +1,6 @@
 use std::fs::metadata;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use serde::{Serialize, Deserialize};
 
 /// Information shared by media files.
@@ -48,6 +48,28 @@ pub trait Media {
     }
 }
 
+/// Formats an optional duration as `mm:ss`, or `hh:mm:ss` from one hour, or "NA" when it is unknown.
+pub fn duration_to_string(duration: Option<Duration>) -> String {
+    match duration {
+        Some(d) => {
+            //we transorm the duration to seconds 
+            let seconds = d.as_secs();
+            let hours = seconds / 3600;
+            let minutes = (seconds % 3600) / 60;
+            let secs = seconds % 60;
+
+            //if we have at least one hour the form will be 
+            if hours > 0 {
+                format!("{:02}:{:02}:{:02}", hours, minutes, secs)
+            } else {
+                //if we have less than 1 hour the form will be 
+                format!("{:02}:{:02}", minutes, secs)
+            }
+        }
+        None => String::from("NA"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,5 +90,20 @@ mod tests {
         std::fs::remove_file(&path).expect("remove didn't work");
         assert_eq!(Some(5), meta.size_bytes);
         assert_ne!(None, meta.modified_at);
+    }
+
+    #[test]
+    fn duration_to_string_is_na_if_parameter_is_none() {
+        assert_eq!("NA", duration_to_string(None));
+    }
+
+    #[test]
+    fn duration_to_string_if_seconds_are_under_one_hour() {
+        assert_eq!("03:05", duration_to_string(Some(Duration::from_secs(185))));
+    }
+
+    #[test]
+    fn duration_to_string_if_seconds_are_over_one_hour() {
+        assert_eq!("01:02:05", duration_to_string(Some(Duration::from_secs(3725))));
     }
 }
