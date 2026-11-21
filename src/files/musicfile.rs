@@ -3,9 +3,11 @@ use mp3_duration;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
+use std::fmt;
 
-use super::media::{FileMetadata, Media};
-
+use super::media::{FileMetadata, Media, duration_to_string};
+/// Common properties of a music file: its tags (title, artist, album, year) and its duration.
+/// Each value is `None` when it is unknown
 pub trait Music: Media {
     fn title(&self) -> Option<&str>;
     fn artist(&self) -> Option<&str>;
@@ -13,7 +15,7 @@ pub trait Music: Media {
     fn year(&self) -> Option<i32>;
     fn duration(&self) -> Option<Duration>;
 }
-
+/// A music file found by `scan`, with its file metadata and its tags
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MusicFile {
     pub metadata: FileMetadata,
@@ -25,6 +27,13 @@ pub struct MusicFile {
 }
 
 impl MusicFile {
+    /// Builds a `MusicFile` from `path`:
+    /// - the file metadata (size, modification date) with `FileMetadata::new`,
+    /// - the ID3 tags (title, artist, album, year) with the `id3` crate,
+    /// - the duration with the `mp3_duration` crate.
+    /// 
+    /// This function never fails: if the file has no ID3 tag, a tag is missing,
+    /// or the duration can't be read, the matching field is set to `None`.
     pub fn new(path: &Path) -> Self {
         let tag = match Tag::read_from_path(path) {
             Ok(t) => Some(t),
@@ -95,6 +104,35 @@ impl Music for MusicFile {
     }
     fn duration(&self) -> Option<Duration> {
         self.duration
+    }
+}
+
+/// Here we choose how a `MusicFile` is shown to the user instead of the Debug output.
+/// We print the file name first, then the title, artist, album and duration on separate lines,
+/// and finally the full path.
+/// If a tag is missing we write "NA", and if there is no title we use the file name instead.
+/// The duration is formatted with `duration_to_string` (mm:ss, or hh:mm:ss from one hour).
+impl fmt::Display for MusicFile {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+
+        let path = self.path();
+        let filename = path.file_name().unwrap().to_str().unwrap(); 
+        let title = self.title().unwrap_or(&filename);
+        let artist = self.artist().unwrap_or("NA");
+        let album = self.album().unwrap_or("NA");
+
+        let duration = duration_to_string(self.duration()); 
+            
+
+        writeln!(f, "{}", filename)?;
+
+        writeln!(f, "\ttitle: {title}")?;
+        writeln!(f, "\tartist: {artist}")?;
+        writeln!(f, "\talbum: {album}")?;
+        writeln!(f, "\tduration: {duration}")?;
+        writeln!(f, "\t{}", path.display())?;
+
+        Ok(())
     }
 }
 

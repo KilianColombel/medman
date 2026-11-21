@@ -22,9 +22,7 @@ pub fn run(app: &mut App, command: Commands) -> ExitCode {
 pub fn display_result(result: Option<&Catalog>) {
     match result {
         Some(catalog) => {
-            for music_file in &catalog.music {
-                println!("{music_file:?}");
-            }
+            println!("{catalog}");
         }
         None => println!("Command completed"),
     }
