@@ -3,12 +3,12 @@ use walkdir::{DirEntry, WalkDir};
 
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
+use crate::files::imagefile::ImageFile;
 use crate::files::musicfile::MusicFile;
 use std::fs::canonicalize;
 
 /// File extensions kept by `scan`
-const SUPPORTED_EXTENSIONS: [&str; 1] = ["mp3"];
-
+const SUPPORTED_EXTENSIONS: [&str; 3] = ["mp3", "png", "jpg"];
 
 /// Returns `true` if the entry is a file whose extension is supported,
 /// `false` otherwise (for example  a directory or a file without extension).
@@ -26,7 +26,9 @@ fn is_supported(entry: &DirEntry) -> bool {
 
 /// Walks `path` recursively and builds a `Catalog` with the supported files it finds.
 /// Returns `Err(AppError)` if the path does not exist.
-/// Entries that can't be read are skipped with a message on stderr.
+/// Entries that can't be read are skipped with a message on stderr
+/// Files are sorted by type: mp3 go to `catalog.music`, png and jpg go to `catalog.images`.
+/// Only the path is filled for now (no image dimensions yet).
 pub fn scan(path: &Path) -> Result<Catalog, AppError> {
     let mut catalog: Catalog = Catalog::default();
 
@@ -46,9 +48,17 @@ pub fn scan(path: &Path) -> Result<Catalog, AppError> {
                 continue;
             }
         };
-
+        // we look at the extension to know in which catalog list the file goes (mp3 -> music, png/jpg -> images)
         if is_supported(&entry) {
-            catalog.music.push(MusicFile::new(entry.path()));
+            match entry.path().extension() {
+                Some(ext) if ext == "mp3" => {
+                    catalog.music.push(MusicFile::new(entry.path()));
+                }
+                Some(ext) if ext == "png" || ext == "jpg" => {
+                    catalog.images.push(ImageFile::new(entry.path()));
+                }
+                _ => {}
+            }
         }
     }
     Ok(catalog)
@@ -56,4 +66,3 @@ pub fn scan(path: &Path) -> Result<Catalog, AppError> {
 
 #[cfg(test)]
 mod tests;
-
