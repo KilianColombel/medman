@@ -3,8 +3,9 @@ use mp3_duration;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
+use std::fmt;
 
-use super::media::{FileMetadata, Media};
+use super::media::{FileMetadata, Media, duration_to_string};
 
 pub trait Music: Media {
     fn title(&self) -> Option<&str>;
@@ -95,6 +96,30 @@ impl Music for MusicFile {
     }
     fn duration(&self) -> Option<Duration> {
         self.duration
+    }
+}
+
+impl fmt::Display for MusicFile {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+
+        let path = self.path();
+        let filename = path.file_name().unwrap().to_str().unwrap(); // https://stackoverflow.com/questions/73845791/how-to-remove-path-and-get-the-filename-in-rust
+        let title = self.title().unwrap_or(&filename);
+        let artist = self.artist().unwrap_or("NA");
+        let album = self.album().unwrap_or("NA");
+
+        let duration = duration_to_string(self.duration()); 
+            
+
+        writeln!(f, "{}", filename)?;
+
+        writeln!(f, "\ttitle: {title}")?;
+        writeln!(f, "\tartist: {artist}")?;
+        writeln!(f, "\talbum: {album}")?;
+        writeln!(f, "\tduration: {duration}")?;
+        writeln!(f, "\t{}", path.display())?;
+
+        Ok(())
     }
 }
 
