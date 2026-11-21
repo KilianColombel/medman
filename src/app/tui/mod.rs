@@ -1,14 +1,15 @@
 mod input;
+mod pages;
+
 use self::input::Action;
+use self::pages::result::{self, ResultTab};
 
 use color_eyre::Result;
-use ratatui::layout::{Constraint, Rect};
-use ratatui::widgets::{Block, BorderType, Cell, Padding, Row, Table};
+use ratatui::widgets::{Block, BorderType, Padding};
 use ratatui::{DefaultTerminal, Frame};
 
 use super::{App, Commands};
 use crate::files::catalog::Catalog;
-use crate::files::musicfile::{Music, MusicFile};
 
 enum Page {
     Result,
@@ -17,6 +18,7 @@ enum Page {
 struct TuiState<'cat> {
     page: Page,
     catalog: Option<&'cat Catalog>,
+    result_tab: ResultTab,
 }
 
 impl<'cat> TuiState<'cat> {
@@ -24,6 +26,7 @@ impl<'cat> TuiState<'cat> {
         Self {
             page: Page::Result,
             catalog,
+            result_tab: ResultTab::Music,
         }
     }
 }
@@ -33,12 +36,12 @@ impl<'cat> TuiState<'cat> {
 pub fn run(app: &mut App) -> Result<()> {
     let _ = app.exec(Commands::Scan { path: None }); // Temporary scan for testing.
 
-    let state = TuiState::new(app.catalog());
+    let mut state = TuiState::new(app.catalog());
 
     color_eyre::install()?;
 
     let terminal = ratatui::init();
-    let result = handle_logic(terminal, &state);
+    let result = tui_engine(terminal, &mut state);
 
     ratatui::restore();
 
@@ -46,11 +49,13 @@ pub fn run(app: &mut App) -> Result<()> {
 }
 
 /// Manages the cycling through the Pages
-fn handle_logic(mut terminal: DefaultTerminal, state: &TuiState<'_>) -> Result<()> {
+fn tui_engine(mut terminal: DefaultTerminal, state: &mut TuiState) -> Result<()> {
     loop {
         terminal.draw(|frame| render(frame, state))?; // anonymous function adapting render() to draw()
         match input::read()? {
             Action::Back => break,
+            Action::Left => state.result_tab = state.result_tab.previous(),
+            Action::Right => state.result_tab = state.result_tab.next(),
             _ => (),
         }
     }
@@ -63,65 +68,21 @@ fn render(frame: &mut Frame, state: &TuiState) {
 
     let area = frame.area();
 
-    let items = match state.catalog {
-        Some(cat) => cat.music.len(),
-        None => 0
+    let (musics, images, videos) = match state.catalog {
+        Some(catalog) => (catalog.music.len(), catalog.images.len(), catalog.videos.len()),
+        None => (0, 0, 0),
     };
 
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
         .title(" Medman ")
-        .title_bottom(format!(" {items} items in current catalog "))
+        .title_bottom(format!(" [{musics} musics] [{images} images] [{videos} videos] "))
         .padding(Padding::horizontal(1));
 
     let content_area = block.inner(area);
     frame.render_widget(block, area);
 
     match state.page {
-        Page::Result => render_result_page(frame, content_area, state.catalog),
+        Page::Result => result::render(frame, content_area, state.catalog, state.result_tab),
     }
-}
-
-/// Turns a Table of songs into a Page to display
-/// Implementation seen on: https://ratatui.rs/examples/widgets/table/
-fn render_result_page(frame: &mut Frame, area: Rect, catalog: Option<&Catalog>) {
-    let tracks = catalog.map_or(&[][..], |catalog| catalog.music.as_slice());
-    let rows = tracks.iter().map(music_file_to_row).collect();
-    frame.render_widget(rows_to_table(rows), area);
-}
-
-/// Turns a list of Rows representing songs into a Table to display
-fn rows_to_table(rows: Vec<Row>) -> Table {
-    let header = Row::new(["Artist", "Title", "Album", "Duration"]);
-
-    let widths = [
-        Constraint::Fill(2),
-        Constraint::Fill(3),
-        Constraint::Fill(2),
-        Constraint::Length(8),
-    ];
-
-    Table::new(rows, widths).header(header)
-}
-
-/// Turns a MusicFile coming from the catalog into a Row to display
-fn music_file_to_row(track: &MusicFile) -> Row {
-    let artist = track.artist().unwrap_or("NA");
-    let title = track.title().unwrap_or("NA");
-    let album = track.album().unwrap_or("NA");
-
-    let duration = match track.duration() {
-        Some(duration) => {
-            let seconds = duration.as_secs();
-            format!("{}:{:02}", seconds / 60, seconds % 60)
-        }
-        None => String::from("NA"),
-    };
-
-    Row::new([
-        Cell::from(artist),
-        Cell::from(title),
-        Cell::from(album),
-        Cell::from(duration),
-    ])
 }
