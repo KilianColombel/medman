@@ -38,15 +38,12 @@ impl App {
                     None => PathBuf::from("."),
                 };
                 // we call scan, which returns a Result<Catalog, AppError> for this folder
-                let catalog = match scan(&folder) {
-                    Ok(c) => Some(c) ,
-                    Err(e) => return Err(e),
-                };
+                let catalog = scan(&folder)?;
 
                 //normally we should call here write2json ,not done for now 
 
                 // we set the catalog field of App to the catalog we got from scan, with all the information
-                self.catalog = catalog;
+                self.catalog = Some(catalog);
                 // exec should return a Result<Option<&Catalog>, AppError>, that's why I added as_ref()                
                 Ok(self.catalog.as_ref())
             }
