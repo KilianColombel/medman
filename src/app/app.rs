@@ -7,7 +7,7 @@ use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
-use crate::export::{write2json, write2m3u, write2md};
+use crate::export::{write2json, write2m3u, write2md, choose_output};
 
 /// Holds the catalog for an application session.
 pub struct App {
@@ -64,7 +64,18 @@ impl App {
                 write2md(&matches, output, *hard)?;
                 Ok(None)
             }
-            Commands::Save { query, format, hard, playlist } => {
+            Commands::Save { query, from, format, output, hard} => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = match query {
+                    Some(q) => search(&catalog, q)?,
+                    None => catalog,
+                };
+                let (path, fmt) = choose_output(*format, output.as_deref())?;
+                fmt.write(&matches, &path, *hard)?;
+                Ok(None)
             }
             // TODO: uncomment those branches once the functions are implemented
             // Commands::Search { query } => {
@@ -72,10 +83,6 @@ impl App {
             //     let matches = search(catalog, query)?;
             //     Ok(Some(matches))
             // }
-            // Commands::Save { format, output, hard, playlist } => {
-                //    savefor(query, format, output, hard, playlist);
-                //Ok(None)
-            //}
             // Commands::Tag { tag, query } => {
             //     let catalog = self.load_catalog()?;
             //     tag(catalog, query, tag)?;

@@ -9,15 +9,15 @@ use std::io::Write;
 
 /// Writes a catalog to a JSON file.
 ///
-/// If "hard" is "true", the file is created (or overwritten) with the content of "catalog".
+/// If `hard` is `true`, the file is created (or overwritten) with the content of `catalog`.
 ///
-/// If "hard" is "false" and the file already exists, the existing catalog
+/// If `hard` is `false` and the file already exists, the existing catalog
 /// is loaded and only the music files whose path is not already present
-/// are added. If the file does not exist, it behaves like "hard = true".
+/// are added. If the file does not exist, it behaves like `hard = true`.
 ///
 /// # Errors
 ///
-/// Returns an ["AppError"] if the file cannot be created, read or written, or if the existing JSON is invalid.
+/// Returns an [`AppError`] if the file cannot be created, read or written, or if the existing JSON is invalid.
 ///
 /// # Examples
 ///
@@ -66,18 +66,18 @@ fn format_duration(d: &Duration) -> String {
 
 /// Writes a catalog to a Markdown file as a table.
 ///
-/// If "hard" is "true", the file is created (or overwritten) with a table
+/// If `hard` is `true`, the file is created (or overwritten) with a table
 /// header followed by one row per music file.
 ///
-/// If "hard" is "false" and the file already exists, the rows are appended
+/// If `hard` is `false` and the file already exists, the rows are appended
 /// at the end of the file without rewriting the header. Duplicates are kept.
-/// If the file does not exist, it behaves like "hard = true".
+/// If the file does not exist, it behaves like `hard = true`.
 ///
 /// Missing fields are written as "N/A".
 ///
 /// # Errors
 ///
-/// Returns an ["AppError"] if the file cannot be created, opened or written.
+/// Returns an [`AppError`] if the file cannot be created, opened or written.
 ///
 /// # Examples
 ///
@@ -121,19 +121,19 @@ pub fn write2md(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), A
 
 /// Writes a catalog to an M3U playlist file.
 ///
-/// If "hard" is "true", the file is created (or overwritten) with the
-/// "#EXTM3U" header followed by two lines per music file: an "#EXTINF"
+/// If `hard` is `true`, the file is created (or overwritten) with the
+/// `#EXTM3U` header followed by two lines per music file: an `#EXTINF`
 /// line with the duration and "artist - title", then the file path.
 ///
-/// If "hard" is "false" and the file already exists, the music files are
+/// If `hard` is `false` and the file already exists, the music files are
 /// appended at the end without rewriting the header. Duplicates are kept.
-/// If the file does not exist, it behaves like "hard = true".
+/// If the file does not exist, it behaves like `hard = true`.
 ///
 /// An unknown duration is written as "-1" and missing fields are left empty.
 ///
 /// # Errors
 ///
-/// Returns an ["AppError"] if the file cannot be created, opened or written.
+/// Returns an [`AppError`] if the file cannot be created, opened or written.
 ///
 /// # Examples
 ///
@@ -178,7 +178,7 @@ pub fn write2m3u(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), 
 ///
 /// # Errors
 ///
-/// Returns an ["AppError"] if the file does not exist, cannot be read, or does not contain a valid catalog.
+/// Returns an [`AppError`] if the file does not exist, cannot be read, or does not contain a valid catalog.
 ///
 /// # Examples
 ///
@@ -198,31 +198,41 @@ pub fn load(path: &Path) -> Result<Catalog, AppError> {
 
 /// Chooses the output path and format of a save.
 ///
-/// The format defaults to JSON when "format" is "None".
-/// The path is "output" when given, otherwise "catalog.<extension>" in the current directory.
+/// The format defaults to JSON when `format` is `None`.
+/// The path is `output` when given, otherwise `catalog.<extension>` in the
+/// `medman` folder of the user data directory, which is created if needed.
 ///
-/// | "format"  | "output"  | path              | format |
-/// |-----------|-----------|-------------------|--------|
-/// | "None"    | "None"    | "catalog.json"    | JSON   |
-/// | "Some(f)" | "None"    | "catalog.<ext>"   | "f"    |
-/// | "None"    | "Some(p)" | "p"               | JSON   |
-/// | "Some(f)" | "Some(p)" | "p"               | "f"    |
+/// | `format`  | `output`  | path                             | format |
+/// |-----------|-----------|----------------------------------|--------|
+/// | `None`    | `None`    | `<data_dir>/medman/catalog.json` | JSON   |
+/// | `Some(f)` | `None`    | `<data_dir>/medman/catalog.<ext>`| `f`    |
+/// | `None`    | `Some(p)` | `p`                              | JSON   |
+/// | `Some(f)` | `Some(p)` | `p`                              | `f`    |
+///
+/// # Errors
+///
+/// Returns [`AppError::NoDataDir`] if the user data directory cannot be
+/// found, or an [`AppError`] if the `medman` folder cannot be created.
 ///
 /// # Examples
 ///
-/// ```
+/// ```no_run
 /// use std::path::{Path, PathBuf};
 /// use medman::export::{choose_output, ExportFormat};
 ///
-/// let (path, format) = choose_output(Some(ExportFormat::Markdown), None);
-/// assert_eq!(path, PathBuf::from("catalog.md"));
+/// let (path, format) = choose_output(Some(ExportFormat::Markdown), Some(Path::new("music.md"))).unwrap();
+/// assert_eq!(path, PathBuf::from("music.md"));
 /// assert_eq!(format.extension(), "md");
 /// ```
-pub fn choose_output(format : Option<ExportFormat>, output : Option<&Path>) -> (PathBuf, ExportFormat) {
+pub fn choose_output(format : Option<ExportFormat>, output : Option<&Path>) -> Result<(PathBuf, ExportFormat),AppError> {
     let f = format.unwrap_or(ExportFormat::Json);
     let out = match output {
         Some(p) => p.to_path_buf(),
-        None => PathBuf::from(format!("catalog.{}", f.extension())),
+        None => {
+            let path = dirs::data_dir().ok_or(AppError::NoDataDir)?.join("medman");
+            std::fs::create_dir_all(&path)?;
+            path.join(format!("catalog.{}", f.extension())) // no ';' <=> returned as out
+        },
     };
-    return (out, f)
+    return (Ok(out, f))
 }

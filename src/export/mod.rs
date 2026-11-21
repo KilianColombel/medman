@@ -8,6 +8,7 @@ use crate::files::catalog::Catalog;
 ///
 /// Each format knows how to write a catalog to a file and which file
 /// extension it uses.
+#[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum ExportFormat {
     /// Markdown table, see [`write2md`]. 
     Markdown, 
@@ -19,14 +20,14 @@ pub enum ExportFormat {
 
 
 impl ExportFormat {
-    /// Writes "catalog" to "output" using this format.
+    /// Writes `catalog` to `output` using this format.
     ///
-    /// If "hard" is "true", the file is replaced. Otherwise the content is
+    /// If `hard` is `true`, the file is replaced. Otherwise the content is
     /// added to the existing file (see each "write2*" function for details).
     ///
     /// # Errors
     ///
-    /// Returns an ["AppError"] if the file cannot be created, opened,
+    /// Returns an [`AppError`] if the file cannot be created, opened,
     /// read or written.
     ///
     /// # Examples

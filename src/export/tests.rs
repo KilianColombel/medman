@@ -160,12 +160,12 @@ mod tests {
     #[test]
     fn t_choose_output() {
         // When no format and no output
-        let (path, format) = choose_output(None, None);
-        assert_eq!(path, PathBuf::from("catalog.json"));
+        let (path, format) = choose_output(None, None).unwrap();
+        assert!(path.ends_with("medman/catalog.json"));
         assert_eq!(format.extension(), "json");
 
         // When a format and an output
-        let (path, format) = choose_output(Some(ExportFormat::Markdown), Some(Path::new("music.md")));
+        let (path, format) = choose_output(Some(ExportFormat::Markdown), Some(Path::new("music.md"))).unwrap();
         assert_eq!(path, PathBuf::from("music.md"));
         assert_eq!(format.extension(), "md");
     }

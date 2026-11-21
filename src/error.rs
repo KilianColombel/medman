@@ -14,6 +14,8 @@ pub enum AppError {
     JsonError(serde_json::Error),
     /// if no catalog was loaded in self.catalog
     NoCatalog,
+    /// the user data directory could not be found 
+    NoDataDir,
 }
 
 /// implement the Error trait for AppError
@@ -47,6 +49,7 @@ impl fmt::Display for AppError {
             Self::NotImplemented => write!(f, "Command not implemented yet"),
             Self::JsonError(error) => write!(f, "{error}"),
             Self::NoCatalog => write!(f, "No catalog loaded, run scan first or use --from"),
+            Self::NoDataDir => write!(f, "User data directory not found, use --output to choose a path"),
         }
     }
 }
