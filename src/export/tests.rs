@@ -156,4 +156,17 @@ mod tests {
         // Test of the json extension
         assert_eq!("json", ExportFormat::Json.extension());
     }
+    
+    #[test]
+    fn t_choose_output() {
+        // When no format and no output
+        let (path, format) = choose_output(None, None);
+        assert_eq!(path, PathBuf::from("catalog.json"));
+        assert_eq!(format.extension(), "json");
+
+        // When a format and an output
+        let (path, format) = choose_output(Some(ExportFormat::Markdown), Some(Path::new("music.md")));
+        assert_eq!(path, PathBuf::from("music.md"));
+        assert_eq!(format.extension(), "md");
+    }
 }

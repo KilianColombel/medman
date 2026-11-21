@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use serde_json::to_writer_pretty;
 use crate::files::catalog::Catalog;
 use crate::error::AppError;
@@ -194,4 +194,35 @@ pub fn load(path: &Path) -> Result<Catalog, AppError> {
     let file = File::open(path)?;
     let cat : Catalog = serde_json::from_reader(file)?;
     return Ok(cat)
+}
+
+/// Chooses the output path and format of a save.
+///
+/// The format defaults to JSON when "format" is "None".
+/// The path is "output" when given, otherwise "catalog.<extension>" in the current directory.
+///
+/// | "format"  | "output"  | path              | format |
+/// |-----------|-----------|-------------------|--------|
+/// | "None"    | "None"    | "catalog.json"    | JSON   |
+/// | "Some(f)" | "None"    | "catalog.<ext>"   | "f"    |
+/// | "None"    | "Some(p)" | "p"               | JSON   |
+/// | "Some(f)" | "Some(p)" | "p"               | "f"    |
+///
+/// # Examples
+///
+/// ```
+/// use std::path::{Path, PathBuf};
+/// use medman::export::{choose_output, ExportFormat};
+///
+/// let (path, format) = choose_output(Some(ExportFormat::Markdown), None);
+/// assert_eq!(path, PathBuf::from("catalog.md"));
+/// assert_eq!(format.extension(), "md");
+/// ```
+pub fn choose_output(format : Option<ExportFormat>, output : Option<&Path>) -> (PathBuf, ExportFormat) {
+    let f = format.unwrap_or(ExportFormat::Json);
+    let out = match output {
+        Some(p) => p.to_path_buf(),
+        None => PathBuf::from(format!("catalog.{}", f.extension())),
+    };
+    return (out, f)
 }
