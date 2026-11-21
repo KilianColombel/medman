@@ -46,7 +46,7 @@ impl fmt::Display for AppError {
             Self::WrongQuery => write!(f, "Invalid query"),
             Self::NotImplemented => write!(f, "Command not implemented yet"),
             Self::JsonError(error) => write!(f, "{error}"),
-            Self::NoCatalog => write!(f, "No catalog loaded, run scan first"),
+            Self::NoCatalog => write!(f, "No catalog loaded, run scan first or use --from"),
         }
     }
 }

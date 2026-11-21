@@ -37,23 +37,34 @@ impl App {
                 self.catalog = Some(catalog.clone());
                 Ok(Some(catalog))
             }
-            Commands::Write2Json { query, output, hard } => {
-                let catalog = self.catalog.as_ref().ok_or(AppError::NoCatalog)?;
-                let matches = search(catalog, query)?;
+            Commands::Write2Json { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, query)?;
                 write2json(&matches, output, *hard)?;
                 Ok(None)
             }
-            Commands::Write2M3u { query, output, hard } => {
-                let catalog = self.catalog.as_ref().ok_or(AppError::NoCatalog)?;
-                let matches = search(catalog, query)?;
+            Commands::Write2M3u { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, query)?;
                 write2m3u(&matches, output, *hard)?;
                 Ok(None)
             }
-            Commands::Write2Md { query, output, hard } => {
-                let catalog = self.catalog.as_ref().ok_or(AppError::NoCatalog)?;
-                let matches = search(catalog, query)?;
+            Commands::Write2Md { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, query)?;
                 write2md(&matches, output, *hard)?;
                 Ok(None)
+            }
+            Commands::Save { query, format, hard, playlist } => {
             }
             // TODO: uncomment those branches once the functions are implemented
             // Commands::Search { query } => {

@@ -36,6 +36,9 @@ pub enum Commands {
     Write2Md {
         /// Search query
         query: String,
+        /// Select the file to load
+        #[arg(long)]
+        from : Option<PathBuf>,
         /// Output file path
         #[arg(long, default_value = "output.md")]
         output: PathBuf,
@@ -49,6 +52,9 @@ pub enum Commands {
     Write2M3u {
         /// Search query
         query: String,
+        /// Select the file to load
+        #[arg(long)]
+        from : Option<PathBuf>,
         /// Output file path
         #[arg(long, default_value = "playlist.m3u")]
         output: PathBuf,
@@ -62,6 +68,9 @@ pub enum Commands {
     Write2Json {
         /// Search query
         query: String,
+        /// Select the file to load
+        #[arg(long)]
+        from : Option<PathBuf>,
         /// Output file path
         #[arg(long, default_value = "catalog.json")]
         output: PathBuf,
@@ -70,21 +79,23 @@ pub enum Commands {
         hard: bool,
     },
 
-    /// Save the catalog to a JSON file
+    /// Save the catalog to a JSON, Markdown or M3U file
     #[command(name = "save")]
     Save {
+        /// Search query 
+        query: Option<String>,
+        /// Select the file to load
+        #[arg(long)]
+        from : Option<PathBuf>,
         /// Format file type
         #[arg(long, default_value = "json")]
-        format: String,
+        format: Option<String>,
         /// Output file path
-        #[arg(long, default_value = "save/catalog.json")]
-        output: PathBuf,
+        #[arg(long)]
+        output: Option<PathBuf>,
         /// Rewrite the entire output file
         #[arg(long)]
         hard: bool,
-        /// Playlist to fetch catalog from
-        #[arg(long)]
-        playlist: String,
     },
 
     /// Add a tag to matching media
