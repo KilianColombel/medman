@@ -1,3 +1,4 @@
+/// Tokenizer
 use super::types::Field;
 
 // The lexer splits the query text into small pieces (tokens).
@@ -7,7 +8,7 @@ pub enum Token {
     Quoted(String), // text between double quotes, without the quotes
     Word(String),   // text with no whitespace, '(', ')', '!' or '"' that is not a keyword
     And,
-    Or,
+    Or, 
     Not,
     To,     // for ranges (ex: duration:00:03:00 TO 00:05:00)
     LParen, // (
