@@ -20,6 +20,8 @@ pub enum AppError {
     NoDataDir,
     /// a csv writing operation failed
     CsvError(csv::Error),
+    /// the markdown file was not created by medman and cannot be completed
+    InvalidMarkdown,
 }
 
 /// implement the Error trait for AppError
@@ -63,6 +65,7 @@ impl fmt::Display for AppError {
             Self::NoCatalog => write!(f, "No catalog loaded, run scan first or use --from"),
             Self::NoDataDir => write!(f, "User data directory not found, use --output to choose a path"),
             Self::CsvError(error) => write!(f, "{error}"),
+            Self::InvalidMarkdown => write!(f, "This markdown file was not created by medman, use --hard to overwrite it"),
         }
     }
 }

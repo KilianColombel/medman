@@ -2,9 +2,10 @@
 mod tests {
     use super::*;
     use crate::files::musicfile::MusicFile;
+    use crate::files::imagefile::ImageFile;
 
     // Test catalogue
-    fn test_cat() -> Catalog{
+    fn test_cat() -> Catalog {
         let mut m1 = MusicFile::new(Path::new("music/dreams.mp3"));
         m1.title = Some("Dreams".to_string());
         m1.artist = Some("Fleetwood Mac".to_string());
@@ -16,10 +17,14 @@ mod tests {
         m2.artist = Some("Queen".to_string());
         m2.album = Some("A Night at the Opera".to_string());
         m2.year = Some(1975);
+
+        let i1 = ImageFile::new(Path::new("photos/plage.jpg"));
+
         let mut cat = Catalog::default();
         cat.music.push(m1);
         cat.music.push(m2);
-        return cat
+        cat.images.push(i1);
+        cat
     }
 
 
@@ -86,17 +91,18 @@ mod tests {
         write2md(&cat, path, true).unwrap();
         let content = std::fs::read_to_string(path).unwrap();
 
-        // Test of the header and the 2 music
-        assert_eq!(4, content.lines().count());
-        // Test of the first title
+        // Test of the 2 sections, 2 music and 1 image
+        assert_eq!(10, content.lines().count());
         assert!(content.contains("Dreams"));
+        assert!(content.contains("photos/plage.jpg"));
 
         // When hard == false
         write2md(&cat, path, false).unwrap();
         let content = std::fs::read_to_string(path).unwrap();
 
-        // Test of the 2 new music added at the end
-        assert_eq!(6, content.lines().count());
+        // Test of the new rows added in the same tables
+        assert_eq!(13, content.lines().count());
+        assert_eq!(1, content.matches("## Music").count());
     }
     
     #[test]

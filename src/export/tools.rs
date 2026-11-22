@@ -47,6 +47,11 @@ pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(),
                     old_cat.music.push(m.clone());
                 }
             }
+            for i in &catalog.images {
+                if !old_cat.images.iter().any(|x| x.metadata.path == i.metadata.path) {
+                    old_cat.images.push(i.clone());
+                }
+            }
             write2json(&old_cat, output, true)?;
         }
         else {
@@ -65,20 +70,48 @@ fn format_duration(d: &Duration) -> String {
     return format!("{:02}:{:02}:{:02}", h, m, s)
 }
 
-/// Writes a catalog to a Markdown file as a table.
+/// Writes one Markdown table row per music file of the catalog.
+fn write_music_rows(file : &mut File, catalog : &Catalog) -> Result<(), AppError> {
+    for m in &catalog.music {
+            let title = m.title.as_deref().unwrap_or("N/A");
+            let artist = m.artist.as_deref().unwrap_or("N/A");
+            let album = m.album.as_deref().unwrap_or("N/A");
+            let year = m.year.map(|x| x.to_string()).unwrap_or(String::from("N/A"));
+            let duration = m.duration.map(|x| format_duration(&x)).unwrap_or(String::from("N/A"));
+            writeln!(file, "| {} | {} | {} | {} | {} |", title, artist, album, year, duration)?;
+    }
+    Ok(())
+}
+
+/// Writes one Markdown table row per image file of the catalog.
+fn write_images_rows(file : &mut File, catalog : &Catalog) -> Result<(), AppError> {
+    for i in &catalog.images {
+        let path = i.metadata.path.to_str().unwrap_or("N/A");
+        let size = i.metadata.size_bytes.map(|x| x.to_string()).unwrap_or(String::from("N/A"));
+        let dimensions = i.dimensions.map(|(x, y)| format!("{}x{}", x, y)).unwrap_or(String::from("N/A"));
+        let taken_at = i.taken_at.as_deref().unwrap_or("N/A");
+        let location = i.location.as_deref().unwrap_or("N/A");
+        writeln!(file, "| {} | {} | {} | {} | {} |", path, size, dimensions, taken_at, location)?;
+    }
+    Ok(())
+}
+
+/// Writes a catalog to a Markdown file with a music table and an image table.
 ///
-/// If `hard` is `true`, the file is created (or overwritten) with a table
-/// header followed by one row per music file.
+/// If `hard` is `true`, the file is created (or overwritten) with a
+/// `## Music` section and a `## Images` section, each with its table.
 ///
-/// If `hard` is `false` and the file already exists, the rows are appended
-/// at the end of the file without rewriting the header. Duplicates are kept.
-/// If the file does not exist, it behaves like `hard = true`.
+/// If `hard` is `false` and the file already exists, the new music files are
+/// added at the end of the music table and the new images at the end of the
+/// image table. Duplicates are kept. If the file does not exist, it behaves
+/// like `hard = true`.
 ///
-/// Missing fields are written as "N/A".
+/// Missing fields are written as `N/A`.
 ///
 /// # Errors
 ///
-/// Returns an [`AppError`] if the file cannot be created, opened or written.
+/// Returns [`AppError::InvalidMarkdown`] if the existing file has no
+/// `## Images` section, or an [`AppError`] if the file cannot be read or written.
 ///
 /// # Examples
 ///
@@ -97,25 +130,37 @@ pub fn write2md(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), A
     let mut file : File;
     if hard {
         file = File::create(output)?;
+        writeln!(file, "## Music")?;
         writeln!(file, "| Title | Artist | Album | Year | Duration |")?;
         writeln!(file, "| --- | --- | --- | --- | --- |")?;
-    }   
+        write_music_rows(&mut file, catalog)?;
+
+        writeln!(file)?;
+
+        writeln!(file, "## Images")?;
+        writeln!(file, "| Path | Size | Dimensions | Taken_at | Location |")?;
+        writeln!(file, "| --- | --- | --- | --- | --- |")?;
+        write_images_rows(&mut file, catalog)?;
+    }
     else {
         if output.exists(){
-            file = OpenOptions::new().append(true).open(output)?;
+            let old_text = std::fs::read_to_string(output)?;
+            file = File::create(output)?;
+            match old_text.split_once("## Images") {
+                Some((avant, apres)) => {
+                    writeln!(file, "{}", avant.trim_end())?;
+                    write_music_rows(&mut file, catalog)?;
+                    writeln!(file)?;
+                    writeln!(file, "## Images{}", apres.trim_end())?;
+                    write_images_rows(&mut file, catalog)?;
+                },
+                None => return Err(AppError::InvalidMarkdown),
+            }
         }
         else {
             write2md(catalog, output, true)?;
             return Ok(())
         }
-    }
-    for m in &catalog.music {
-        let title = m.title.as_deref().unwrap_or("N/A");
-        let artist = m.artist.as_deref().unwrap_or("N/A");
-        let album = m.album.as_deref().unwrap_or("N/A");
-        let year = m.year.map(|x| x.to_string()).unwrap_or(String::from("N/A"));
-        let duration = m.duration.map(|x| format_duration(&x)).unwrap_or(String::from("N/A"));
-        writeln!(file, "| {} | {} | {} | {} | {} |", title, artist, album, year, duration)?;
     }
     return Ok(())
 }

@@ -12,6 +12,8 @@ pub struct ImageFile {
     pub dimensions: Option<(u32, u32)>,
     /// Date and time the photo was taken (EXIF), when known
     pub taken_at: Option<String>,
+    /// GPS location where the photo was taken (EXIF), when known
+    pub location: Option<String>,
 }
 
 impl ImageFile {
@@ -21,6 +23,7 @@ impl ImageFile {
             // we read the width and height with the image crate, .ok() gives None if the file can't be read as an image
             dimensions: image::image_dimensions(path).ok(),
             taken_at: Self::read_taken_at(path),
+            location: None,
         }
     }
     /// Reads the date and time the photo was taken from its EXIF data.
