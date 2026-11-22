@@ -396,71 +396,130 @@ Let's break this down :
 ## The scan engine
 <span style="color:gray">[Amel Talbi]</span>
 
-Files : `src/scan/mod.rs`, `src/files/media.rs`, `src/files/musicfile.rs`
+Files : `src/scan/mod.rs`, `src/scan/tests.rs`, `src/files/media.rs`, `src/files/musicfile.rs`, `src/files/imagefile.rs`, `src/files/catalog.rs`
 
-- `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't.
-- `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`.
-- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It keeps only `.mp3` files and skips the others (e.g. `LICENSE`). The application passes the `Catalog` to `write2json`.
-- `MusicFile::new` reads the ID3 tags (title, artist, album, year) with the `id3` crate and the duration with `mp3-duration`. If a file has no tags or its duration can't be read, the field stays `None`.
-- Still to do (optional) : `scrap`, to fetch the missing tags online so that fewer fields stay `None`.
+- `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't. It also has `duration_to_string`, which displays a duration as `mm:ss`, `hh:mm:ss` or `NA`.
+- `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`. It reads the ID3 tags (title, artist, album, year) with the `id3` crate and the duration with `mp3-duration`. `MusicFile` implements `Display`.
+- `imagefile.rs` : Kilian created the `ImageFile` struct for the TUI image tab, with `dimensions` always set to `None`. I completed `ImageFile::new` : it now reads the dimensions (width and height in pixels) with the `image` crate. I also added `taken_at`, the date the photo was taken (`DateTimeOriginal`), read from the EXIF data with the `kamadak-exif` crate.
+- `catalog.rs` : Kilian added the `images` list to `Catalog`, and `scan` now fills it.
+- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>`. It sorts the files by extension : `.mp3` go to `catalog.music`, `.png` and `.jpg` go to `catalog.images`, the others (e.g. `LICENSE`) are skipped. The application passes the `Catalog` to `write2json`.
+- One bad file never stops the scan : an unreadable entry is skipped with a message on stderr, and a value that can't be read (no ID3 tag, no EXIF, unknown duration...) simply stays `None`.
+- `scan/tests.rs` : tests run on `tests/media` (files without extension, unreadable path, absolute paths, `.png` files stored in `catalog.images` and not in `catalog.music`).
+
+#### Progress
+
+| feature                                        | status              |
+| ---                                            | ---                 |
+| recursive walk + `canonicalize`                | done                |
+| music : ID3 tags + duration                    | done                |
+| images : dimensions + EXIF date                | done                |
+| sort files by extension into the catalog lists | done                |
+| `scrap` : fetch the missing tags online        | optional, postponed |
 
 #### How scan works
 ```mermaid
+---
+title: How scan builds the catalog
+config:
+    layout: dagre
+---
 flowchart TD
-    start["scan(path)"]
+    start(["scan(path)"])
     abs["canonicalize(path)"]
-    err["Err(AppError)"]
-    walk["WalkDir: next entry"]
+    err[["Err(AppError)"]]
+    walk{{"WalkDir : next entry"}}
     skip["eprintln! and skip"]
-    check{"is_supported?<br>file + .mp3"}
-    newmusic["MusicFile::new(path)"]
-    push["catalog.music.push"]
-    done["Ok(catalog)"]
+    ext{"is_supported?<br>which extension?"}
+    done(["Ok(catalog)"])
 
-    subgraph fm["FileMetadata::new(path) in media.rs"]
-        meta["fs::metadata(path)"]
-        some["size_bytes = Some(len)<br>modified_at = Some(date)"]
-        none["size_bytes = None<br>modified_at = None"]
-        meta -->|Ok| some
-        meta -->|Err| none
+    subgraph image["ImageFile::new in imagefile.rs"]
+        i_meta["FileMetadata::new<br>size + modified date"]
+        i_dim["dimensions with image<br>width and height"]
+        i_exif["taken_at with kamadak-exif<br>DateTimeOriginal"]
+        i_meta --> i_dim --> i_exif
     end
 
-    subgraph id3["ID3 tags in musicfile.rs"]
-        tag["Tag::read_from_path(path)"]
-        tagok["title, artist, album, year<br>= values found in the tag"]
-        tagnone["title, artist, album, year = None"]
-        tag -->|Ok| tagok
-        tag -->|Err: no tags| tagnone
+    subgraph music["MusicFile::new in musicfile.rs"]
+        m_meta["FileMetadata::new<br>size + modified date"]
+        m_tag["ID3 tags with id3<br>title, artist, album, year"]
+        m_dur["duration with<br>mp3-duration"]
+        m_meta --> m_tag --> m_dur
     end
 
-    subgraph dur["Duration in musicfile.rs"]
-        mp3["mp3_duration::from_path(path)"]
-        durok["duration = Some(d)"]
-        durnone["duration = None"]
-        mp3 -->|Ok| durok
-        mp3 -->|Err| durnone
-    end
+    catalog[("Catalog<br>music, images")]
 
     start --> abs
     abs -->|path not found| err
     abs -->|absolute path| walk
-    walk -->|Err: unreadable| skip
-    skip --> walk
-    walk -->|Ok entry| check
-    check -->|no, e.g. LICENSE| walk
-    check -->|yes| newmusic
-    newmusic --> meta
-    some --> tag
-    none --> tag
-    tagok --> mp3
-    tagnone --> mp3
-    durok --> push
-    durnone --> push
-    push --> walk
-    walk -->|no more entries| done
+    walk -->|Err : unreadable| skip --> walk
+    walk -->|Ok entry| ext
+    ext e2@-->|".png / .jpg"| i_meta
+    ext e1@-->|".mp3"| m_meta
+    ext -->|"other, e.g. LICENSE"| walk
+    i_exif e4@-->|catalog.images.push| catalog
+    m_dur e3@-->|catalog.music.push| catalog
+    catalog -.->|next entry| walk
+    walk ==>|no more entries| done
+
+    e1@{ animation: fast }
+    e2@{ animation: fast }
+    e3@{ animation: fast }
+    e4@{ animation: fast }
 ```
 
 `canonicalize` turns the given path into an absolute one (it also resolves `.`, `..` and symbolic links). So the same file always gets the same path, wherever medman is run from: paths stored in the JSON catalog stay valid, and comparing two paths is a simple `==`. If the path does not exist, it fails right away and `scan` returns `Err(AppError)`.
+
+#### The file types built by scan
+
+```mermaid
+classDiagram
+    direction LR
+    class Media {
+        <<trait>>
+        +path() &Path
+        +size_bytes() Option~u64~
+        +modified_at() Option~SystemTime~
+        +extension() Option~&OsStr~
+    }
+    class Music {
+        <<trait>>
+        +title() Option~&str~
+        +artist() Option~&str~
+        +album() Option~&str~
+        +year() Option~i32~
+        +duration() Option~Duration~
+    }
+    class FileMetadata {
+        path: PathBuf
+        size_bytes: Option~u64~
+        modified_at: Option~SystemTime~
+    }
+    class MusicFile {
+        metadata: FileMetadata
+        title: Option~String~
+        artist: Option~String~
+        album: Option~String~
+        year: Option~i32~
+        duration: Option~Duration~
+    }
+    class ImageFile {
+        metadata: FileMetadata
+        dimensions: Option~u32 u32~
+        taken_at: Option~String~
+    }
+    class Catalog {
+        music: Vec~MusicFile~
+        images: Vec~ImageFile~
+    }
+
+    Media <|-- Music : extends
+    Music <|.. MusicFile : implements
+    Media <|.. ImageFile : implements
+    MusicFile *-- FileMetadata
+    ImageFile *-- FileMetadata
+    Catalog o-- MusicFile : music
+    Catalog o-- ImageFile : images
+```
 
 ## The search engine
 <span style="color:gray">[Anies Ouali]</span>
