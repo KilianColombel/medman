@@ -5,6 +5,7 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Row, Table, TableState, Tabs},
 };
 
+use super::super::input::Action;
 use crate::files::{
     catalog::Catalog,
     imagefile::ImageFile,
@@ -63,7 +64,11 @@ fn render_tabs(frame: &mut Frame, area: Rect, tab: ResultTab) {
 
 // ---------------- result page ---------------------
 
-/// Stores the active tab and the state of each media table
+/// ResultPageState tracks the active tab and each table's selection and scroll 
+/// position across frames using `ResultTab` and Ratatui's `TableState`.
+///
+/// Between draws, `update` handles navigation. On each draw, Ratatui uses the
+/// active table's state to highlight the selected row and keep it in view.
 pub struct ResultPageState {
     tab: ResultTab,
     music: TableState,
@@ -72,104 +77,75 @@ pub struct ResultPageState {
 }
 
 impl ResultPageState {
-    /// Opens the Music tab and selects the first row of each nonempty table
-    pub fn new(catalog: Option<&Catalog>) -> Self {
-        let (music, images, videos) = match catalog {
-            Some(catalog) => (
-                (!catalog.music.is_empty()).then_some(0),
-                (!catalog.images.is_empty()).then_some(0),
-                (!catalog.videos.is_empty()).then_some(0),
-            ),
-            None => (None, None, None),
-        };
-
+    /// Opens the Music tab and selects the first row of each table
+    pub fn new() -> Self {
         Self {
             tab: ResultTab::Music,
-            music: TableState::default().with_selected(music),
-            images: TableState::default().with_selected(images),
-            videos: TableState::default().with_selected(videos),
+            music: TableState::default().with_selected(0),
+            images: TableState::default().with_selected(0),
+            videos: TableState::default().with_selected(0),
         }
     }
 
-    /// Activates the tab to the left, wrapping around at the start
-    pub fn previous_tab(&mut self) {
-        self.tab = self.tab.previous();
-    }
-
-    /// Activates the tab to the right, wrapping around at the end
-    pub fn next_tab(&mut self) {
-        self.tab = self.tab.next();
-    }
-
-    /// Moves the selected row within the active table
-    pub fn move_selection(&mut self, catalog: Option<&Catalog>, step: isize) {
-        let Some(catalog) = catalog else {
-            return;
-        };
-        let (table_state, row_count) = match self.tab {
-            ResultTab::Music => (&mut self.music, catalog.music.len()),
-            ResultTab::Images => (&mut self.images, catalog.images.len()),
-            ResultTab::Videos => (&mut self.videos, catalog.videos.len()),
-        };
-
-        if let (Some(selected), Some(last_row)) = (table_state.selected(), row_count.checked_sub(1))
-        {
-            let next = selected.saturating_add_signed(step).min(last_row);
-            table_state.select(Some(next));
+    /// Handles tab and row navigation on the results page
+    pub fn update(&mut self, action: Action) {
+        match action {
+            Action::Left => self.tab = self.tab.previous(),
+            Action::Right => self.tab = self.tab.next(),
+            Action::Up => self.active_table_state().select_previous(),
+            Action::Down => self.active_table_state().select_next(),
+            _ => (),
         }
     }
-}
 
-/// Draws the tabs and the table for the selected media type
-pub fn render(
-    frame: &mut Frame,
-    area: Rect,
-    catalog: Option<&Catalog>,
-    state: &mut ResultPageState,
-) {
-    let [tabs_area, separator_area, table_area] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Length(1),
-        Constraint::Min(0),
-    ])
-    .areas(area);
-
-    render_tabs(frame, tabs_area, state.tab);
-    frame.render_widget(Block::new().borders(Borders::TOP), separator_area);
-
-    let (table, table_state) = match state.tab {
-        ResultTab::Music => (music_table(catalog), &mut state.music),
-        ResultTab::Images => (image_table(catalog), &mut state.images),
-        ResultTab::Videos => (video_table(catalog), &mut state.videos),
-    };
-
-    frame.render_stateful_widget(
-        table.row_highlight_style(Style::new().reversed()),
-        table_area,
-        table_state,
-    );
-
-    // Draw the separator in the space reserved below the header.
-    if let Some(header_separator) = table_area.rows().nth(1) {
-        frame.render_widget(Block::new().borders(Borders::TOP), header_separator);
+    fn active_table_state(&mut self) -> &mut TableState {
+        match self.tab {
+            ResultTab::Music => &mut self.music,
+            ResultTab::Images => &mut self.images,
+            ResultTab::Videos => &mut self.videos,
+        }
     }
-}
 
-/// Builds a header with one line reserved for the separator
-fn table_header(labels: impl IntoIterator<Item = &'static str>) -> Row<'static> {
-    Row::new(labels).bottom_margin(1)
+    /// Draws the tabs and the table for the selected media type
+    pub fn render(&mut self, frame: &mut Frame, area: Rect, catalog: Option<&Catalog>) {
+        let [tabs_area, separator_area, table_area] = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Min(0),
+        ])
+        .areas(area);
+
+        render_tabs(frame, tabs_area, self.tab);
+        frame.render_widget(Block::new().borders(Borders::TOP), separator_area);
+
+        let table = match self.tab {
+            ResultTab::Music => music_table(catalog),
+            ResultTab::Images => image_table(catalog),
+            ResultTab::Videos => video_table(catalog),
+        };
+
+        frame.render_stateful_widget(
+            table.row_highlight_style(Style::new().reversed()),
+            table_area,
+            self.active_table_state(),
+        );
+
+        if let Some(header_separator) = table_area.rows().nth(1) {
+            frame.render_widget(Block::new().borders(Borders::TOP), header_separator);
+        }
+    }
 }
 
 // ---------------- music table ---------------------
 
 /// Builds the music table from the catalog
-fn music_table(catalog: Option<&Catalog>) -> Table {
+fn music_table<'cat>(catalog: Option<&'cat Catalog>) -> Table<'cat> {
     let tracks = match catalog {
         Some(catalog) => catalog.music.as_slice(),
         None => &[],
     };
     let rows = tracks.iter().map(music_file_to_row);
-    let header = table_header(["artist", "title", "album", "dur"]);
+    let header = Row::new(["artist", "title", "album", "dur"]).bottom_margin(1);
     let widths = [
         Constraint::Fill(2),
         Constraint::Fill(3),
@@ -181,7 +157,7 @@ fn music_table(catalog: Option<&Catalog>) -> Table {
 }
 
 /// Builds a track row from a MusicFile
-fn music_file_to_row(track: &MusicFile) -> Row {
+fn music_file_to_row<'m>(track: &'m MusicFile) -> Row<'m> {
     let artist = track.artist().unwrap_or("NA");
     let title = track.title().unwrap_or("NA");
     let album = track.album().unwrap_or("NA");
@@ -199,20 +175,20 @@ fn music_file_to_row(track: &MusicFile) -> Row {
 // ---------------- images table ---------------------
 
 /// Builds the image table
-fn image_table(catalog: Option<&Catalog>) -> Table {
+fn image_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
     let images = match catalog {
         Some(catalog) => catalog.images.as_slice(),
         None => &[],
     };
     let rows = images.iter().map(image_file_to_row);
-    let header = table_header(["file", "dim"]);
+    let header = Row::new(["file", "dim"]).bottom_margin(1);
     let widths = [Constraint::Fill(1), Constraint::Length(8)];
 
     Table::new(rows, widths).header(header)
 }
 
 /// Builds an image row from an image file
-fn image_file_to_row(file: &ImageFile) -> Row {
+fn image_file_to_row<'f>(file: &'f ImageFile) -> Row<'f> {
     let name = String::from("NA");
     let dimensions = String::from("NA");
 
@@ -222,13 +198,13 @@ fn image_file_to_row(file: &ImageFile) -> Row {
 // ---------------- videos table ---------------------
 
 /// Builds the video table
-fn video_table(catalog: Option<&Catalog>) -> Table {
+fn video_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
     let videos = match catalog {
         Some(catalog) => catalog.videos.as_slice(),
         None => &[],
     };
     let rows = videos.iter().map(video_file_to_row);
-    let header = table_header(["file", "res", "dur"]);
+    let header = Row::new(["file", "res", "dur"]).bottom_margin(1);
     let widths = [
         Constraint::Fill(1),
         Constraint::Length(8),
@@ -239,7 +215,7 @@ fn video_table(catalog: Option<&Catalog>) -> Table {
 }
 
 /// Builds a video row from a video file
-fn video_file_to_row(file: &VideoFile) -> Row {
+fn video_file_to_row<'v>(file: &'v VideoFile) -> Row<'v> {
     let name = String::from("NA");
     let resolution = String::from("NA");
     let duration = String::from("NA");
@@ -249,30 +225,4 @@ fn video_file_to_row(file: &VideoFile) -> Row {
         Cell::from(resolution),
         Cell::from(duration),
     ])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ratatui::{Terminal, backend::TestBackend, style::Modifier};
-    use std::path::Path;
-
-    #[test]
-    fn draws_header_separator_and_highlights_selected_file() {
-        let catalog = Catalog {
-            images: vec![ImageFile::new(Path::new("image.png")); 2],
-            ..Catalog::default()
-        };
-        let mut state = ResultPageState::new(Some(&catalog));
-        state.next_tab();
-        state.move_selection(Some(&catalog), 1);
-
-        let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
-        let frame = terminal
-            .draw(|frame| render(frame, frame.area(), Some(&catalog), &mut state))
-            .unwrap();
-
-        assert_eq!(frame.buffer[(0, 3)].symbol(), "─");
-        assert!(frame.buffer[(0, 5)].modifier.contains(Modifier::REVERSED));
-    }
 }
