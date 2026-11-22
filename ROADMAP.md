@@ -396,12 +396,71 @@ Let's break this down :
 ## The scan engine
 <span style="color:gray">[Amel Talbi]</span>
 
-Planned files : `scan.rs`, `musicfile.rs`, `media.rs`
+Files : `src/scan/mod.rs`, `src/files/media.rs`, `src/files/musicfile.rs`
 
-- `media.rs` : the shared types (`Media`, `Music`, `Image`, `Catalog`), written first because every part uses them.
-- `musicfile.rs` : `MusicFile` and its constructor `new`, implementing `Media` and `Music`.
-- `scan.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It skips unsupported files (e.g. `LICENSE`) and reads the ID3 tags. The application passes the `Catalog` to `write2json`.
-- Duration : computed at the end, `None` until then.
+- `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't.
+- `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`.
+- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>` (no `unwrap()`). It keeps only `.mp3` files and skips the others (e.g. `LICENSE`). The application passes the `Catalog` to `write2json`.
+- `MusicFile::new` reads the ID3 tags (title, artist, album, year) with the `id3` crate and the duration with `mp3-duration`. If a file has no tags or its duration can't be read, the field stays `None`.
+- Still to do (optional) : `scrap`, to fetch the missing tags online so that fewer fields stay `None`.
+
+#### How scan works
+```mermaid
+flowchart TD
+    start["scan(path)"]
+    abs["canonicalize(path)"]
+    err["Err(AppError)"]
+    walk["WalkDir: next entry"]
+    skip["eprintln! and skip"]
+    check{"is_supported?<br>file + .mp3"}
+    newmusic["MusicFile::new(path)"]
+    push["catalog.music.push"]
+    done["Ok(catalog)"]
+
+    subgraph fm["FileMetadata::new(path) in media.rs"]
+        meta["fs::metadata(path)"]
+        some["size_bytes = Some(len)<br>modified_at = Some(date)"]
+        none["size_bytes = None<br>modified_at = None"]
+        meta -->|Ok| some
+        meta -->|Err| none
+    end
+
+    subgraph id3["ID3 tags in musicfile.rs"]
+        tag["Tag::read_from_path(path)"]
+        tagok["title, artist, album, year<br>= values found in the tag"]
+        tagnone["title, artist, album, year = None"]
+        tag -->|Ok| tagok
+        tag -->|Err: no tags| tagnone
+    end
+
+    subgraph dur["Duration in musicfile.rs"]
+        mp3["mp3_duration::from_path(path)"]
+        durok["duration = Some(d)"]
+        durnone["duration = None"]
+        mp3 -->|Ok| durok
+        mp3 -->|Err| durnone
+    end
+
+    start --> abs
+    abs -->|path not found| err
+    abs -->|absolute path| walk
+    walk -->|Err: unreadable| skip
+    skip --> walk
+    walk -->|Ok entry| check
+    check -->|no, e.g. LICENSE| walk
+    check -->|yes| newmusic
+    newmusic --> meta
+    some --> tag
+    none --> tag
+    tagok --> mp3
+    tagnone --> mp3
+    durok --> push
+    durnone --> push
+    push --> walk
+    walk -->|no more entries| done
+```
+
+`canonicalize` turns the given path into an absolute one (it also resolves `.`, `..` and symbolic links). So the same file always gets the same path, wherever medman is run from: paths stored in the JSON catalog stay valid, and comparing two paths is a simple `==`. If the path does not exist, it fails right away and `scan` returns `Err(AppError)`.
 
 ## The search engine
 <span style="color:gray">[Anies Ouali]</span>
@@ -431,10 +490,34 @@ An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 
 Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
-`save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
-
 `load` is an internal function that reads the JSON catalog.
 
+#### Planned `save` command :
+
+`save` is a command used as an alias for the user to call `write2json`. It write the catalog to the requested output path.
+
+```mermaid
+flowchart TB
+    S[medman save] --> S0["(no option)<br/>user/catalog.json"]
+    S --> SF["--format [fmt]<br/>./auto_name.fmt"]
+    S --> SO["--output [path]<br/>path/to/new/file.*"]
+    S --> SP["playlist [name]<br/>exports the playlist<br/>(--format, --output, --hard)"]
+    S -.-> SH["--hard<br/>replaces the file<br/>(otherwise appends)"]
+```
+
+#### Planned `playlist` command :
+
+`playlist` is a command...
+
+```mermaid
+flowchart TB
+    P[medman playlist] --> PL["list (or nothing)<br/>shows all playlists"]
+    P --> PN["new [name]<br/>write2json of the current catalog<br/>into user/playlists/<br/>error if it already exists"]
+    P --> PA["add [name]<br/>error if it does not exist"]
+    PA --> PA1["no query<br/>TUI: current catalog<br/>CLI: error"]
+    PA --> PA2["[query]<br/>runs search then adds"]
+    P --> PD["delete [name]<br/>deletes the playlist<br/>no confirmation"]
+```
 
 #### Proposed interfaces between modules
 
