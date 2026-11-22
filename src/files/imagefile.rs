@@ -73,3 +73,26 @@ impl Image for ImageFile {
         self.taken_at.as_deref()
     }
 }
+
+#[cfg(test)]
+
+mod test {
+
+    use super::*;
+
+    #[test]
+
+    pub fn should_read_dimension_of_picture_on_existing_path() {
+        let path = Path::new("tests/media/images/A River Runs Through It.png");
+        let image = ImageFile::new(path);
+        assert_eq!(Some((192, 108)), image.dimensions());
+    }
+
+    #[test]
+
+    pub fn should_return_none_if_a_picture_doesnt_have_exif_date() {
+        let path = Path::new("tests/media/images/A River Runs Through It.png");
+        let image = ImageFile::new(path);
+        assert_eq!(None, image.taken_at());
+    }
+}
