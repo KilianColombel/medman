@@ -147,9 +147,9 @@ fn music_table<'cat>(catalog: Option<&'cat Catalog>) -> Table<'cat> {
     let rows = tracks.iter().map(music_file_to_row);
     let header = Row::new(["artist", "title", "album", "dur"]).bottom_margin(1);
     let widths = [
-        Constraint::Fill(2),
-        Constraint::Fill(3),
-        Constraint::Fill(2),
+        Constraint::Fill(1),
+        Constraint::Fill(1),
+        Constraint::Fill(1),
         Constraint::Length(8),
     ];
 

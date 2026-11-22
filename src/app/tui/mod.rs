@@ -7,7 +7,7 @@ use color_eyre::Result;
 use ratatui::widgets::{Block, BorderType, Padding};
 use ratatui::{DefaultTerminal, Frame};
 
-use super::{App, Commands};
+use super::App;
 use crate::files::catalog::Catalog;
 
 // ---------------- tui logic ---------------------
@@ -15,12 +15,10 @@ use crate::files::catalog::Catalog;
 /// The entry point for the interactive interface
 /// Implementation seen on : https://www.youtube.com/watch?v=ZTbxXpyqpQ0
 pub fn run(app: &mut App) -> Result<()> {
-    let _ = app.exec(Commands::Scan { path: None }); // Temporary scan for testing.
-
     color_eyre::install()?;
 
     let terminal = ratatui::init();
-    let result = run_loop(terminal, app, Page::results());
+    let result = run_loop(terminal, app, Page::menu());
 
     ratatui::restore();
 
@@ -28,7 +26,7 @@ pub fn run(app: &mut App) -> Result<()> {
 }
 
 /// Redraws the active page after each action until the user exits.
-fn run_loop(mut terminal: DefaultTerminal, app: &App, mut page: Page) -> Result<()> {
+fn run_loop(mut terminal: DefaultTerminal, app: &mut App, mut page: Page) -> Result<()> {
     loop {
         terminal.draw(|frame| render(frame, app.catalog(), &mut page))?;
         match input::read()? {
