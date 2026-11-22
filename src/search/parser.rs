@@ -56,9 +56,18 @@ impl Parser{
             None => Err("missing value".to_string()),
         }
     }
-    /// Builds a leaf: field + value (parentheses will come later).
+    /// Builds a leaf: field + value .
     fn parse_atom(&mut self) -> Result<Query, String> {
+        // error: () || ( , )
         match self.advance(){
+            Some(Token::LParen)=>{ // ( 
+               let after=self.parse_or()?;
+               match self.advance(){
+                Some(Token::RParen)=>Ok(after),
+                _=>Err("unclosed parenthesis".to_string()),
+               }
+
+            }
             Some(Token::Field(field))=>{
                 let value=self.parse_value()?;// ?: correct value or error
                 Ok(Query::Filter{field,value})
@@ -171,4 +180,26 @@ mod tests {
           assert!(parse("NOT AND artist:a").is_err()); 
           assert!(parse("artist:a NOT").is_err());     
          } 
+         // test parenthesis errors 
+         #[test]
+        fn parentheses_errors() {
+           assert!(parse("()").is_err());
+           assert!(parse(r#"(artist:"a""#).is_err());
+           assert!(parse(r#"artist:"a")"#).is_err());
+        }
+         // complex test 
+        #[test]
+        fn example_7() {
+         let c = parse(r#"NOT (artist:"a" OR title:"b") AND album:"c""#);
+         assert_eq!(
+          c,
+         Ok(Query::And(
+            Box::new(Query::Not(Box::new(Query::Or(
+                Box::new(f(Field::Artist, "a")),
+                Box::new(f(Field::Title, "b")),
+            )))),
+            Box::new(f(Field::Album, "c")),
+         ))
+         );
+         }
 }
