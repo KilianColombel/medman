@@ -62,7 +62,7 @@ pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(),
 }
 
 /// Formats a duration as `HH:MM:SS`.
-fn format_duration(d: &Duration) -> String {
+pub fn format_duration(d: &Duration) -> String {
     let total = d.as_secs();
     let h = total / 3600;
     let m = (total % 3600) / 60;
@@ -86,12 +86,12 @@ fn write_music_rows(file : &mut File, catalog : &Catalog) -> Result<(), AppError
 /// Writes one Markdown table row per image file of the catalog.
 fn write_images_rows(file : &mut File, catalog : &Catalog) -> Result<(), AppError> {
     for i in &catalog.images {
-        let path = i.metadata.path.to_str().unwrap_or("N/A");
+        let file_name = i.metadata.path.file_name().and_then(|n| n.to_str()).unwrap_or("N/A");
         let size = i.metadata.size_bytes.map(|x| x.to_string()).unwrap_or(String::from("N/A"));
         let dimensions = i.dimensions.map(|(x, y)| format!("{}x{}", x, y)).unwrap_or(String::from("N/A"));
         let taken_at = i.taken_at.as_deref().unwrap_or("N/A");
         let location = i.location.as_deref().unwrap_or("N/A");
-        writeln!(file, "| {} | {} | {} | {} | {} |", path, size, dimensions, taken_at, location)?;
+        writeln!(file, "| {} | {} | {} | {} | {} |", file_name, size, dimensions, taken_at, location)?;
     }
     Ok(())
 }
@@ -138,7 +138,7 @@ pub fn write2md(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), A
         writeln!(file)?;
 
         writeln!(file, "## Images")?;
-        writeln!(file, "| Path | Size | Dimensions | Taken_at | Location |")?;
+        writeln!(file, "| File_name | Size | Dimensions | Taken_at | Location |")?;
         writeln!(file, "| --- | --- | --- | --- | --- |")?;
         write_images_rows(&mut file, catalog)?;
     }

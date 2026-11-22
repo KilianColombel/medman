@@ -1,4 +1,6 @@
 pub mod tools;
+#[cfg(test)]
+mod tests;
 pub use crate::export::tools::{write2json, write2m3u, write2md, write2csv, load, choose_output};
 use clap::ValueEnum;
 use crate::error::AppError;
