@@ -4,6 +4,14 @@ use std::time::SystemTime;
 
 use super::media::{FileMetadata, Media};
 
+/// Common properties of an image file, on top of the `Media` ones:
+/// its dimensions in pixels and the date the photo was taken.
+/// Each value is `None` when it is unknown. `ImageFile` implements it.
+pub trait Image: Media {
+    fn dimensions(&self) -> Option<(u32, u32)>;
+    fn taken_at(&self) -> Option<&str>;
+}
+
 /// An image file and its dimensions, when known
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImageFile {
@@ -53,5 +61,15 @@ impl Media for ImageFile {
 
     fn modified_at(&self) -> Option<SystemTime> {
         self.metadata.modified_at
+    }
+}
+
+impl Image for ImageFile {
+    fn dimensions(&self) -> Option<(u32, u32)> {
+        self.dimensions
+    }
+    //we borrow the taken_at but the texte not the string because we want imagefile to keep it not lose it
+    fn taken_at(&self) -> Option<&str> {
+        self.taken_at.as_deref()
     }
 }
