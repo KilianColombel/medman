@@ -40,3 +40,12 @@ fn should_return_absolute_path_for_relative_path() {
             .is_absolute()
     );
 }
+
+
+#[test]
+fn should_put_png_files_in_images() {
+    // the folder we gave to path contains 8 png files and no mp3
+    let catalog = scan(Path::new("tests/media/images")).expect("scan return an error couldn't work ");
+    assert_eq!(8, catalog.images.len());
+    assert_eq!(0, catalog.music.len());
+}

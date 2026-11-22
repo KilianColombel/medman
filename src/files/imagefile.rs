@@ -10,14 +10,35 @@ pub struct ImageFile {
     pub metadata: FileMetadata,
     /// Width and height in pixels
     pub dimensions: Option<(u32, u32)>,
+    /// Date and time the photo was taken (EXIF), when known
+    pub taken_at: Option<String>,
 }
 
 impl ImageFile {
     pub fn new(path: &Path) -> Self {
         Self {
             metadata: FileMetadata::new(path.to_path_buf()),
-            dimensions: None, // TODO: implement dimension fetching
+            // we read the width and height with the image crate, .ok() gives None if the file can't be read as an image
+            dimensions: image::image_dimensions(path).ok(),
+            taken_at: Self::read_taken_at(path),
         }
+    }
+    /// Reads the date and time the photo was taken from its EXIF data.
+    /// Returns `None` if the file can't be opened, has no EXIF, or has no date.
+    fn read_taken_at(path: &Path) -> Option<String> {
+        // open the image file, None if it can't be opened
+        let file = std::fs::File::open(path).ok()?;
+        // buffer so the exif crate can read the file chunk by chunk
+        let mut buff = std::io::BufReader::new(file);
+        // the decoder of the exif crate
+        let reader = exif::Reader::new();
+        // decode the EXIF block into a list of fields, None if the image has no EXIF
+        let exif_data = reader.read_from_container(&mut buff).ok()?;
+        // look for the date the photo was taken, None if missing
+        // we search in the main image (PRIMARY) because the thumbnail almost never has a date
+        let field = exif_data.get_field(exif::Tag::DateTimeOriginal, exif::In::PRIMARY)?;
+        // turn the value into text
+        Some(field.display_value().to_string())
     }
 }
 
