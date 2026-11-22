@@ -1,12 +1,14 @@
 mod input;
 mod pages;
 
-use self::{input::Action, pages::Page};
-
 use color_eyre::Result;
-use ratatui::widgets::{Block, BorderType, Padding};
-use ratatui::{DefaultTerminal, Frame};
+use ratatui::{
+    widgets::{Block, BorderType, Padding},
+    DefaultTerminal, 
+    Frame,
+};
 
+use self::{input::Action, pages::Page};
 use super::App;
 use crate::files::catalog::Catalog;
 
@@ -30,7 +32,7 @@ fn run_loop(mut terminal: DefaultTerminal, app: &mut App, mut page: Page) -> Res
     loop {
         terminal.draw(|frame| render(frame, app.catalog(), &mut page))?;
         match input::read()? {
-            Action::Back => return Ok(()),
+            Action::Back if page.back() => return Ok(()),
             action => page.update(action),
         }
     }

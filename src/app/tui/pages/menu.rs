@@ -5,7 +5,10 @@ use ratatui::{
     widgets::{List, ListState},
 };
 
-use crate::app::tui::input::Action;
+use super::{
+    form::FormPageState,
+    super::input::Action,
+};
 
 pub struct MenuPageState {
     list: ListState,
@@ -20,13 +23,23 @@ impl MenuPageState {
         }
     }
 
-    /// Handles command navigation on the menu page
-    pub fn update(&mut self, action: Action) {
+    /// Handles navigation and returns the form selected with Enter
+    pub fn update(&mut self, action: Action) -> Option<FormPageState> {
         match action {
             Action::Up => self.list.select_previous(),
             Action::Down => self.list.select_next(),
-            Action::Accept => () /* TODO: implement forms */,
+            Action::Accept => return self.accept(),
             _ => (),
+        }
+
+        None
+    }
+
+    fn accept(&self) -> Option<FormPageState> {
+        let selected = self.list.selected()?;
+        match *self.commands.get(selected)? {
+            "Scan" => Some(FormPageState::ScanFormState),
+            _ => None,
         }
     }
 
