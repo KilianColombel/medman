@@ -1,5 +1,5 @@
 pub mod tools;
-pub use crate::export::tools::{write2json, write2m3u, write2md, load, choose_output};
+pub use crate::export::tools::{write2json, write2m3u, write2md, write2csv, load, choose_output};
 use crate::error::AppError;
 use std::path::Path;
 use crate::files::catalog::Catalog;
@@ -15,7 +15,9 @@ pub enum ExportFormat {
     /// M3U playlist readable by media players like VLC, see [`write2m3u`].
     M3u, 
     /// JSON file that can be loaded again with [`load`], see [`write2json`].
-    Json 
+    Json,
+    /// Csv file, see [`write2csv`].
+    Csv, 
 }
 
 
@@ -45,6 +47,7 @@ impl ExportFormat {
             ExportFormat::Markdown => return write2md(catalog, output, hard),
             ExportFormat::M3u => return write2m3u(catalog, output, hard),
             ExportFormat::Json => return write2json(catalog, output, hard),
+            ExportFormat::Csv => return write2csv(catalog, output, hard),
         }
     }
 
@@ -63,6 +66,7 @@ impl ExportFormat {
             ExportFormat::Markdown => return "md",
             ExportFormat::M3u => return "m3u",
             ExportFormat::Json => return "json",
+            ExportFormat::Csv => return "csv",
         }
     }
 }

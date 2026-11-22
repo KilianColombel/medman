@@ -173,6 +173,65 @@ pub fn write2m3u(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), 
     return Ok(())
 }
 
+/// Writes a catalog to a CSV file.
+///
+/// If `hard` is `true`, the file is created (or overwritten) with a header
+/// line (`title,artist,album,year,duration`) followed by one line per music
+/// file.
+///
+/// If `hard` is `false` and the file already exists, the lines are appended
+/// at the end of the file without rewriting the header. Duplicates are kept.
+/// If the file does not exist, it behaves like `hard = true`.
+///
+/// Missing fields are left empty and the duration is written as `HH:MM:SS`.
+/// Values containing commas or quotes are escaped automatically.
+///
+/// # Errors
+///
+/// Returns an [`AppError`] if the file cannot be created, opened or written.
+///
+/// # Examples
+///
+/// ```no_run
+/// use std::path::Path;
+/// use medman::export::write2csv;
+/// use medman::files::catalog::Catalog;
+///
+/// let catalog = Catalog::default();
+/// // Overwrite the file
+/// write2csv(&catalog, Path::new("catalog.csv"), true).unwrap();
+/// // Append new lines at the end
+/// write2csv(&catalog, Path::new("catalog.csv"), false).unwrap();
+/// ```
+pub fn write2csv(catalog : &Catalog, output : &Path, hard : bool) -> Result<(), AppError> {
+    let file : File;
+    let mut wtr;
+    if hard {
+        file = File::create(output)?;
+        wtr = csv::Writer::from_writer(file);
+        wtr.write_record(&["title","artist","album","year","duration"])?;
+    } 
+    else {
+        if output.exists() {
+            file = OpenOptions::new().append(true).open(output)?;
+            wtr = csv::Writer::from_writer(file);
+        }
+        else {
+            write2csv(catalog, output, true)?;
+            return Ok(())
+        }
+    }
+    for m in &catalog.music {
+        let title = m.title.as_deref().unwrap_or("");
+        let artist = m.artist.as_deref().unwrap_or("");
+        let album = m.album.as_deref().unwrap_or("");
+        let year = m.year.map(|x| x.to_string()).unwrap_or(String::from(""));
+        let duration = m.duration.map(|x| format_duration(&x)).unwrap_or(String::from(""));
+        wtr.write_record(&[title, artist, album, year.as_str(), duration.as_str()])?;
+    }
+    wtr.flush()?;
+    return Ok(())
+}
 
 /// Loads a catalog from a JSON file.
 ///

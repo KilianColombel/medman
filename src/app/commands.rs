@@ -38,7 +38,7 @@ pub enum Commands {
         query: String,
         /// Select the file to load
         #[arg(long)]
-        from : Option<PathBuf>,
+        from: Option<PathBuf>,
         /// Output file path
         #[arg(long, default_value = "output.md")]
         output: PathBuf,
@@ -54,7 +54,7 @@ pub enum Commands {
         query: String,
         /// Select the file to load
         #[arg(long)]
-        from : Option<PathBuf>,
+        from: Option<PathBuf>,
         /// Output file path
         #[arg(long, default_value = "playlist.m3u")]
         output: PathBuf,
@@ -63,14 +63,14 @@ pub enum Commands {
         hard: bool,
     },
 
-    /// Write the catalog to a JSON file
+    /// WExport matching media to a JSON file
     #[command(name = "write2json")]
     Write2Json {
         /// Search query
         query: String,
         /// Select the file to load
         #[arg(long)]
-        from : Option<PathBuf>,
+        from: Option<PathBuf>,
         /// Output file path
         #[arg(long, default_value = "catalog.json")]
         output: PathBuf,
@@ -79,6 +79,22 @@ pub enum Commands {
         hard: bool,
     },
 
+    /// Export matching media to a CSV file
+    #[command(name = "write2csv")]
+    Write2Csv {
+        /// Search query
+        query: String,
+        /// Select the file to load
+        #[arg(long)]
+        from: Option<PathBuf>,
+        /// Output file path
+        #[arg(long, default_value = "catalog.csv")]
+        output: PathBuf,
+        /// Rewrite the entire output file
+        #[arg(long)]
+        hard: bool,
+    }
+
     /// Save the catalog to a JSON, Markdown or M3U file
     #[command(name = "save")]
     Save {
@@ -86,7 +102,7 @@ pub enum Commands {
         query: Option<String>,
         /// Select the file to load
         #[arg(long)]
-        from : Option<PathBuf>,
+        from: Option<PathBuf>,
         /// Format file type
         #[arg(long, default_value = "json")]
         format: Option<String>,
@@ -124,6 +140,7 @@ impl Commands {
             Self::Write2Md { .. } => "write2md",
             Self::Write2M3u { .. } => "write2m3u",
             Self::Write2Json { .. } => "write2json",
+            Self::Write2Csv { .. } => "write2csv",
             Self::Save { .. } => "save",
             Self::Tag { .. } => "tag",
             Self::Scrap { .. } => "scrap",

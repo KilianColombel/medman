@@ -7,7 +7,7 @@ use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
-use crate::export::{write2json, write2m3u, write2md, choose_output};
+use crate::export::{write2json, write2m3u, write2md, write2csv, load, choose_output};
 
 /// Holds the catalog for an application session.
 pub struct App {
@@ -62,6 +62,15 @@ impl App {
                 };
                 let matches = search(&catalog, query)?;
                 write2md(&matches, output, *hard)?;
+                Ok(None)
+            }
+            Commands::Write2Csv { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, query)?;
+                write2csv(&matches, output, *hard)?;
                 Ok(None)
             }
             Commands::Save { query, from, format, output, hard} => {

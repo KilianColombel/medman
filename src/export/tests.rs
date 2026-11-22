@@ -169,4 +169,26 @@ mod tests {
         assert_eq!(path, PathBuf::from("music.md"));
         assert_eq!(format.extension(), "md");
     }
+    
+    #[test]
+    fn t_w2csv() {
+        let cat = test_cat();
+        let path = Path::new("test_csv.csv");
+
+        // When hard == true
+        write2csv(&cat, path, true).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the header and the 2 music
+        assert_eq!(3, content.lines().count());
+        // Test of the first music
+        assert!(content.contains("Dreams,Fleetwood Mac,Rumours,1977"));
+
+        // When hard == false
+        write2csv(&cat, path, false).unwrap();
+        let content = std::fs::read_to_string(path).unwrap();
+
+        // Test of the 2 new music added without a new header
+        assert_eq!(5, content.lines().count());
+    }
 }
