@@ -1,8 +1,9 @@
+use chrono::{DateTime, Local};
 use id3::{Tag, TagLike};
 use mp3_duration;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use std::fmt;
 
 use super::media::{FileMetadata, Media, duration_to_string};
@@ -84,7 +85,7 @@ impl Media for MusicFile {
     fn size_bytes(&self) -> Option<u64> {
         self.metadata.size_bytes
     }
-    fn modified_at(&self) -> Option<SystemTime> {
+    fn modified_at(&self) -> Option<DateTime<Local>> {
         self.metadata.modified_at
     }
 }

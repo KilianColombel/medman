@@ -1,7 +1,6 @@
+use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::SystemTime;
-
 use super::media::{FileMetadata, Media};
 
 /// Common properties of an image file, on top of the `Media` ones:
@@ -62,7 +61,7 @@ impl Media for ImageFile {
         self.metadata.size_bytes
     }
 
-    fn modified_at(&self) -> Option<SystemTime> {
+    fn modified_at(&self) -> Option<DateTime<Local>> {
         self.metadata.modified_at
     }
 }

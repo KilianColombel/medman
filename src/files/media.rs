@@ -1,14 +1,15 @@
 use std::fs::metadata;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use serde::{Serialize, Deserialize};
+use chrono::{DateTime, Local};
 
 /// Information shared by media files.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMetadata {
     pub path: PathBuf,
     pub size_bytes: Option<u64>,
-    pub modified_at: Option<SystemTime>,
+    pub modified_at: Option<DateTime<Local>>,
 }
 
 impl FileMetadata {
@@ -24,7 +25,7 @@ impl FileMetadata {
 
         let modified_at = match &infos_meta {
             Ok(info) => match info.modified() {
-                Ok(date) => Some(date),
+                Ok(date) => Some(date.into()),
                 Err(_) => None,
             },
             Err(_) => None,
@@ -41,7 +42,7 @@ impl FileMetadata {
 pub trait Media {
     fn path(&self) -> &Path;
     fn size_bytes(&self) -> Option<u64>;
-    fn modified_at(&self) -> Option<SystemTime>;
+    fn modified_at(&self) -> Option<DateTime<Local>>;
 
     fn extension(&self) -> Option<&std::ffi::OsStr> {
         self.path().extension()

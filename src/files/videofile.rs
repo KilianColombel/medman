@@ -1,6 +1,7 @@
+use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use super::media::{FileMetadata, Media};
 
@@ -32,7 +33,7 @@ impl Media for VideoFile {
         self.metadata.size_bytes
     }
 
-    fn modified_at(&self) -> Option<SystemTime> {
+    fn modified_at(&self) -> Option<DateTime<Local>> {
         self.metadata.modified_at
     }
 }
