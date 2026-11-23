@@ -5,8 +5,9 @@ use super::cli::self;
 use super::commands::{Commands, CliArguments};
 use super::tui;
 use crate::error::AppError;
-use crate::files::catalog::{self, Catalog};
+use crate::files::catalog::Catalog;
 use crate::scan::scan;
+use crate::export::{write2json, write2m3u, write2md, write2csv, load, choose_output};
 
 /// Holds the catalog for an application session.
 pub struct App {
@@ -47,28 +48,70 @@ impl App {
                 };
                 // we call scan, which returns a Result<Catalog, AppError> for this folder
                 let catalog = scan(&folder)?;
-
-                //normally we should call here write2json ,not done for now 
-
-                // we set the catalog field of App to the catalog we got from scan, with all the information
+                
+                // we set the catalog field of App to the catalog we got from scan,
+                // so the catalog is moved into the app
                 self.catalog = Some(catalog);
-                // exec should return a Result<Option<&Catalog>, AppError>, that's why I added as_ref()                
+
+                // we save the catalog with Save: no query and no format, so the whole catalog goes to JSON,
+                // no output, so it goes to the default file (data dir/medman/catalog.json),
+                // hard: true, so the old file is overwritten
+                self.exec(Commands::Save { query: None, from: None, format: None, output: None, hard: true })?;
+
+                // exec returns Result<Option<&Catalog>, AppError>, that's why we use as_ref()
                 Ok(self.catalog.as_ref())
             }
             Commands::Search { query } => {
                 Err(AppError::NotImplemented)
             }
-            Commands::Write2Md { query, output, hard } => {
-                Err(AppError::NotImplemented)
+            Commands::Write2Json { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(&path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, &query)?;
+                write2json(&matches, &output, hard)?;
+                Ok(None)
             }
-            Commands::Write2M3u { query, output, hard } => {
-                Err(AppError::NotImplemented)
+            Commands::Write2M3u { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(&path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, &query)?;
+                write2m3u(&matches, &output, hard)?;
+                Ok(None)
             }
-            Commands::Write2Json { query, output, hard } => {
-                Err(AppError::NotImplemented)
+            Commands::Write2Md { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(&path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, &query)?;
+                write2md(&matches, &output, hard)?;
+                Ok(None)
             }
-            Commands::Save { output, hard } => {
-                Err(AppError::NotImplemented)
+            Commands::Write2Csv { query, from, output, hard } => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(&path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = search(&catalog, &query)?;
+                write2csv(&matches, &output, hard)?;
+                Ok(None)
+            }
+            Commands::Save { query, from, format, output, hard} => {
+                let catalog : Catalog = match from {
+                    Some(path) => load(&path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                let matches = match query {
+                    Some(q) => search(&catalog, &q)?,
+                    None => catalog,
+                };
+                let (path, fmt) = choose_output(format, output.as_deref())?;
+                fmt.write(&matches, &path, hard)?;
+                Ok(None)
             }
             Commands::Tag { tag, query } => {
                 Err(AppError::NotImplemented)
@@ -76,7 +119,12 @@ impl App {
             Commands::Scrap { query } => {
                 Err(AppError::NotImplemented)
             }
-            _ => Err(AppError::NotImplemented),
         }
     }
+}
+
+/// Temporary search: returns the whole catalog without filtering.
+// TODO: remove when the real search is implemented
+fn search(catalog: &Catalog, _query: &str) -> Result<Catalog, AppError> {
+    Ok(catalog.clone())
 }

@@ -2,7 +2,7 @@ use crate::error::AppError;
 
 use ratatui::crossterm::event::{ self, Event, KeyCode, KeyEventKind };
 
-
+#[derive(PartialEq)]
 pub enum Action {
     Back,
     Accept,

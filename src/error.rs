@@ -14,6 +14,14 @@ pub enum AppError {
     NotImplemented,
     /// a json serialization or deserialization failed
     JsonError(serde_json::Error),
+    /// if no catalog was loaded in self.catalog
+    NoCatalog,
+    /// the user data directory could not be found 
+    NoDataDir,
+    /// a csv writing operation failed
+    CsvError(csv::Error),
+    /// the markdown file was not created by medman and cannot be completed
+    InvalidMarkdown,
 }
 
 /// implement the Error trait for AppError
@@ -37,6 +45,13 @@ impl From<serde_json::Error> for AppError {
     }
 }
 
+// convert csv errors into AppError to use "?"
+impl From<csv::Error> for AppError {
+    fn from(error: csv::Error) -> Self {
+        Self::CsvError(error)
+    }
+}
+
 /// displays a custom message for the error
 /// structure seen on https://stackoverflow.com/questions/78866960/how-to-implement-display-for-a-trait
 impl fmt::Display for AppError {
@@ -47,6 +62,10 @@ impl fmt::Display for AppError {
             Self::NoCommand => write!(f, "No command selected"),
             Self::NotImplemented => write!(f, "Command not implemented yet"),
             Self::JsonError(error) => write!(f, "{error}"),
+            Self::NoCatalog => write!(f, "No catalog loaded, run scan first or use --from"),
+            Self::NoDataDir => write!(f, "User data directory not found, use --output to choose a path"),
+            Self::CsvError(error) => write!(f, "{error}"),
+            Self::InvalidMarkdown => write!(f, "This markdown file was not created by medman, use --hard to overwrite it"),
         }
     }
 }
