@@ -1,8 +1,15 @@
+use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::time::SystemTime;
-
 use super::media::{FileMetadata, Media};
+
+/// Common properties of an image file, on top of the `Media` ones:
+/// its dimensions in pixels and the date the photo was taken.
+/// Each value is `None` when it is unknown. `ImageFile` implements it.
+pub trait Image: Media {
+    fn dimensions(&self) -> Option<(u32, u32)>;
+    fn taken_at(&self) -> Option<&str>;
+}
 
 /// An image file and its dimensions, when known
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,7 +61,40 @@ impl Media for ImageFile {
         self.metadata.size_bytes
     }
 
-    fn modified_at(&self) -> Option<SystemTime> {
+    fn modified_at(&self) -> Option<DateTime<Local>> {
         self.metadata.modified_at
+    }
+}
+
+impl Image for ImageFile {
+    fn dimensions(&self) -> Option<(u32, u32)> {
+        self.dimensions
+    }
+    //we borrow the taken_at but the texte not the string because we want imagefile to keep it not lose it
+    fn taken_at(&self) -> Option<&str> {
+        self.taken_at.as_deref()
+    }
+}
+
+#[cfg(test)]
+
+mod test {
+
+    use super::*;
+
+    #[test]
+
+    pub fn should_read_dimension_of_picture_on_existing_path() {
+        let path = Path::new("tests/media/images/A River Runs Through It.png");
+        let image = ImageFile::new(path);
+        assert_eq!(Some((192, 108)), image.dimensions());
+    }
+
+    #[test]
+
+    pub fn should_return_none_if_a_picture_doesnt_have_exif_date() {
+        let path = Path::new("tests/media/images/A River Runs Through It.png");
+        let image = ImageFile::new(path);
+        assert_eq!(None, image.taken_at());
     }
 }

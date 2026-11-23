@@ -48,12 +48,17 @@ impl App {
                 };
                 // we call scan, which returns a Result<Catalog, AppError> for this folder
                 let catalog = scan(&folder)?;
-
-                //normally we should call here write2json ,not done for now 
-
-                // we set the catalog field of App to the catalog we got from scan, with all the information
+                
+                // we set the catalog field of App to the catalog we got from scan,
+                // so the catalog is moved into the app
                 self.catalog = Some(catalog);
-                // exec should return a Result<Option<&Catalog>, AppError>, that's why I added as_ref()                
+
+                // we save the catalog with Save: no query and no format, so the whole catalog goes to JSON,
+                // no output, so it goes to the default file (data dir/medman/catalog.json),
+                // hard: true, so the old file is overwritten
+                self.exec(Commands::Save { query: None, from: None, format: None, output: None, hard: true })?;
+
+                // exec returns Result<Option<&Catalog>, AppError>, that's why we use as_ref()
                 Ok(self.catalog.as_ref())
             }
             Commands::Search { query } => {
