@@ -201,5 +201,20 @@ mod tests {
             Box::new(f(Field::Album, "c")),
          ))
          );
-         }
+         } 
+         //  quotes__test
+        #[test]
+        fn parentheses_without_quotes() {
+            assert_eq!(parse("(artist:a)"), Ok(f(Field::Artist, "a")));
+
+            assert_eq!(
+                parse("NOT (artist:a AND title:b)"),
+                Ok(Query::Not(Box::new(Query::And(
+                    Box::new(f(Field::Artist, "a")),
+                    Box::new(f(Field::Title, "b")),
+                ))))
+            );
+
+            assert_eq!(parse("((artist:a))"), Ok(f(Field::Artist, "a")));
+        } 
 }
