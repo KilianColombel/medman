@@ -19,3 +19,4 @@ mp3-duration = "0.1"
 image = "0.25.10"
 kamadak-exif = "0.6.2"
 chrono = { version = "0.4.45", features = ["serde"] }
+unicode-normalization = "0.1"
