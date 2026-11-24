@@ -217,4 +217,58 @@ mod tests {
 
             assert_eq!(parse("((artist:a))"), Ok(f(Field::Artist, "a")));
         } 
+        #[test]
+         fn year_complex_1() {
+           // Or(And(artist, year range), Not(year equal))
+          // AND est prioritaire sur OR, et NOT s'applique à l'atome qui le suit
+           let q = parse(r#"artist:"Fleetwood Mac" AND year:1975 TO 1980 OR NOT year:!2000"#);
+           assert_eq!(
+                q,
+           Ok(Query::Or(
+            Box::new(Query::And(
+                Box::new(f(Field::Artist, "Fleetwood Mac")),
+                Box::new(Query::Filter {
+                    field: Field::Year,
+                    value: Value::Range {
+                        start: Some("1975".to_string()),
+                        end: Some("1980".to_string()),
+                    },
+                }),
+            )),
+            Box::new(Query::Not(Box::new(Query::Filter {
+                field: Field::Year,
+                value: Value::Equal("2000".to_string()),
+            }))),
+        ))
+    );
+    }
+
+    #[test]
+    fn year_complex_2() {
+    // And(Not(Or(year joker, year range)), And(album, title))
+    // les parenthèses forcent le OR à passer avant le AND
+    let q = parse(r#"NOT (year:19* OR year:2000 TO 2010) AND album:"a" AND title:"b""#);
+    assert_eq!(
+        q,
+        Ok(Query::And(
+            Box::new(Query::And(
+                Box::new(Query::Not(Box::new(Query::Or(
+                    Box::new(Query::Filter {
+                        field: Field::Year,
+                        value: Value::Joker("19*".to_string()),
+                    }),
+                    Box::new(Query::Filter {
+                        field: Field::Year,
+                        value: Value::Range {
+                            start: Some("2000".to_string()),
+                            end: Some("2010".to_string()),
+                        },
+                    }),
+                )))),
+                Box::new(f(Field::Album, "a")),
+            )),
+            Box::new(f(Field::Title, "b")),
+        ))
+    );
+    }
 }
