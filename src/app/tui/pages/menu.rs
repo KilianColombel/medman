@@ -6,7 +6,7 @@ use ratatui::{
 };
 
 use super::{
-    form::FormPageState,
+    form::FormPage,
     super::input::Action,
 };
 
@@ -24,7 +24,7 @@ impl MenuPageState {
     }
 
     /// Handles navigation and returns the form selected with Enter
-    pub fn update(&mut self, action: Action) -> Option<FormPageState> {
+    pub fn update(&mut self, action: Action) -> Option<FormPage> {
         match action {
             Action::Up => self.list.select_previous(),
             Action::Down => self.list.select_next(),
@@ -35,10 +35,16 @@ impl MenuPageState {
         None
     }
 
-    fn accept(&self) -> Option<FormPageState> {
+    fn accept(&self) -> Option<FormPage> {
         let selected = self.list.selected()?;
         match *self.commands.get(selected)? {
-            "Scan" => Some(FormPageState::ScanFormState),
+            "Scan" => Some(FormPage::scan()),
+            "Search" => Some(FormPage::search()),
+            "Save" => Some(FormPage::save()),
+            "Load" => Some(FormPage::load()),
+            "Write" => Some(FormPage::export()),
+            "Tag" => Some(FormPage::tag()),
+            "Scrap" => Some(FormPage::scrap()),
             _ => None,
         }
     }

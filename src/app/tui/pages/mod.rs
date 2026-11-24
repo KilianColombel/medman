@@ -5,15 +5,17 @@ mod result;
 use ratatui::{Frame, layout::Rect};
 
 use super::input::Action;
+use crate::app::{App, Commands};
+use crate::error::AppError;
 use crate::files::catalog::Catalog;
-use form::FormPageState;
+use form::{FormPage, FormSubmission};
 use menu::MenuPageState;
 use result::ResultPageState;
 
 /// The active screen and the state it needs across frames.
 pub enum Page {
     Menu(MenuPageState),
-    Form(FormPageState),
+    Form(FormPage),
     Result(ResultPageState),
 }
 
@@ -22,7 +24,7 @@ impl Page {
         Self::Menu(MenuPageState::new())
     }
 
-    pub fn results() -> Self {
+    fn results() -> Self {
         Self::Result(ResultPageState::new())
     }
 
@@ -39,7 +41,7 @@ impl Page {
     }
 
     /// Handles navigation for the active page
-    pub fn update(&mut self, action: Action) {
+    pub fn update(&mut self, action: Action, app: &mut App) {
         match self {
             Self::Result(state) => state.update(action),
             Self::Menu(state) => {
@@ -48,8 +50,11 @@ impl Page {
                 }
             }
             Self::Form(state) => {
-                if state.update(action) {
-                    *self = Self::results(); // Displays result from command
+                if let Some(submission) = state.update(action) {
+                    match execute(app, submission) {
+                        Ok(status) => *self = Self::results(),
+                        Err(error) => state.show_error(error.to_string()),
+                    }
                 }
             }
         }
@@ -61,5 +66,24 @@ impl Page {
             Self::Menu(state) => state.render(frame, area),
             Self::Form(state) => state.render(frame, area),
         }
+    }
+}
+
+// TODO: create error page for error messages in red
+/// Runs the form submission and returns the message shown above the results
+fn execute(app: &mut App, submission: FormSubmission) -> Result<(), AppError> {
+    let command = match submission {
+        FormSubmission::Command(command) => command,
+        FormSubmission::Load(path) => {
+            app.load_catalog(path)?;
+            return Ok(());
+        }
+    };
+
+    match app.exec(command) {
+        Ok(_) => Ok(()),
+        // Keep the form-to-result flow usable until these commands are implemented.
+        Err(AppError::NotImplemented) => Ok(()),
+        Err(error) => Err(error),
     }
 }

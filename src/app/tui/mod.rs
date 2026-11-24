@@ -33,7 +33,7 @@ fn run_loop(mut terminal: DefaultTerminal, app: &mut App, mut page: Page) -> Res
         terminal.draw(|frame| render(frame, app.catalog(), &mut page))?;
         match input::read()? {
             Action::Back if page.back() => return Ok(()),
-            action => page.update(action),
+            action => page.update(action, app),
         }
     }
 }

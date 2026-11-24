@@ -36,6 +36,16 @@ impl App {
         self.catalog.as_ref()
     }
 
+    /// Loads a JSON catalog for the TUI session
+    pub fn load_catalog(&mut self, path: Option<PathBuf>) -> Result<(), AppError> {
+        let path = match path {
+            Some(path) => path,
+            None => choose_output(None, None)?.0,
+        };
+        self.catalog = Some(load(&path)?);
+        Ok(())
+    }
+
     /// Runs a command and borrows the catalog held by the app when there is one to display.
     pub fn exec(&mut self, command: Commands) -> Result<Option<&Catalog>, AppError> {
         match command {
