@@ -76,8 +76,9 @@ pub fn tag_value<M: Music>(music: &M, tag: &str) -> Option<String> {
         "album" => music.album().map(str::to_string),
         "year" => music.year().map(|y| y.to_string()),
         "duration" => music.duration().map(|d| {
-            duration_to_string(duration: Option<Duration>)
-            format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+            //duration_to_strigit rm --cached test_format.mdng(duration: Option<Duration>)
+            //format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+            todo!()
         }),
         _ => None,
     }
