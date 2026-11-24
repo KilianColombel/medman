@@ -489,7 +489,7 @@ classDiagram
         +year() Option~i32~
         +duration() Option~Duration~
     }
-        class Image {
+    class Image {
         <<trait>>
         +dimensions() Option~u32 u32~
         +taken_at() Option~&str~
