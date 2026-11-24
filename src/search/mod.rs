@@ -1,7 +1,7 @@
 pub mod lexer;
 pub mod parser;
 pub mod types;
-pub mod media;
+
 use crate::files::media::duration_to_string;
 // Allows using Unicode normalization (NFD, NFC, etc.)
 use unicode_normalization::UnicodeNormalization;
@@ -67,10 +67,20 @@ pub fn wildcard_match(pattern: &str, text: &str) -> bool{
     return true
 
 }
-duration_to_string(duration: Option<Duration>) -> String 
-pub fn tag_value()->Option<String>{
+/*
+// read value __file
+pub fn tag_value<M: Media>(media: &M, tag: &str) -> Option<String>{
+    let path=media.path(),
+    match{
 
+    }
 }
+    */
+
+
+
+
+
 #[cfg(test)]
 mod tests {
     use super::*;

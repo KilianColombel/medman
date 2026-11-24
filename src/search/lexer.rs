@@ -313,4 +313,27 @@ mod tests {
     fn unclosed_quote_after_field() {
         assert!(tokenize("artist:\"Fleetwood Mac").is_err());
     }
+    #[test]
+     fn field_and_year() {
+     assert_eq!(
+        tokenize("year:2022"),
+        Ok(vec![
+            Token::Field(Field::Year),
+            Token::Word("2022".to_string()),
+        ])
+     );
+     }
+
+    #[test]
+     fn year_range() {
+     assert_eq!(
+        tokenize("year:2000 TO 2010"),
+        Ok(vec![
+            Token::Field(Field::Year),
+            Token::Word("2000".to_string()),
+            Token::To,
+            Token::Word("2010".to_string()),
+        ])
+     );
+     }  
 }
