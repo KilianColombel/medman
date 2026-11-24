@@ -489,6 +489,11 @@ classDiagram
         +year() Option~i32~
         +duration() Option~Duration~
     }
+        class Image {
+        <<trait>>
+        +dimensions() Option~u32 u32~
+        +taken_at() Option~&str~
+    }
     class FileMetadata {
         path: PathBuf
         size_bytes: Option~u64~
@@ -514,7 +519,8 @@ classDiagram
 
     Media <|-- Music : extends
     Music <|.. MusicFile : implements
-    Media <|.. ImageFile : implements
+    Media <|-- Image : extends
+    Image <|.. ImageFile : implements
     MusicFile *-- FileMetadata
     ImageFile *-- FileMetadata
     Catalog o-- MusicFile : music
