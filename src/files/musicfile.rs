@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Duration;
 use std::fmt;
+use std::collections::BTreeSet;
 
 use super::media::{FileMetadata, Media, duration_to_string};
 /// Common properties of a music file: its tags (title, artist, album, year) and its duration.
@@ -25,6 +26,7 @@ pub struct MusicFile {
     pub album: Option<String>,
     pub year: Option<i32>,
     pub duration: Option<Duration>,
+    pub tags: BTreeSet<String>,
 }
 
 impl MusicFile {
@@ -74,6 +76,7 @@ impl MusicFile {
                 None => None,
             },
             duration: duree,
+            tags: BTreeSet::new(),
         }
     }
 }

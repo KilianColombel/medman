@@ -2,6 +2,7 @@ use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use super::media::{FileMetadata, Media};
+use std::collections::BTreeSet;
 
 /// Common properties of an image file, on top of the `Media` ones:
 /// its dimensions in pixels and the date the photo was taken.
@@ -21,6 +22,9 @@ pub struct ImageFile {
     pub taken_at: Option<String>,
     /// GPS location where the photo was taken (EXIF), when known
     pub location: Option<String>,
+    /// Use to classify an image
+    #[serde(default)] // In case we have last version of json file
+    pub tags: BTreeSet<String>,
 }
 
 impl ImageFile {
@@ -31,6 +35,7 @@ impl ImageFile {
             dimensions: image::image_dimensions(path).ok(),
             taken_at: Self::read_taken_at(path),
             location: None,
+            tags: BTreeSet::new(),
         }
     }
     /// Reads the date and time the photo was taken from its EXIF data.
