@@ -625,6 +625,7 @@ flowchart LR
 | `write2md(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`    |
 | `write2m3u(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`   |
 | `write2json(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`  |
+`write2csv(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`
 | `save(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`        |
 | `load(path: &Path) -> Result<Catalog, AppError>`                                    |
 | `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>`            |
