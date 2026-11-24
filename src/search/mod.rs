@@ -1,8 +1,8 @@
 pub mod lexer;
 pub mod parser;
 pub mod types;
-
 use crate::files::media::duration_to_string;
+use crate::files::musicfile::Music;
 // Allows using Unicode normalization (NFD, NFC, etc.)
 use unicode_normalization::UnicodeNormalization;
 // Allows detecting accents and other combining marks
@@ -67,15 +67,21 @@ pub fn wildcard_match(pattern: &str, text: &str) -> bool{
     return true
 
 }
-/*
-// read value __file
-pub fn tag_value<M: Media>(media: &M, tag: &str) -> Option<String>{
-    let path=media.path(),
-    match{
 
+
+pub fn tag_value<M: Music>(music: &M, tag: &str) -> Option<String> {
+    match tag {
+        "artist" => music.artist().map(str::to_string),
+        "title" => music.title().map(str::to_string),
+        "album" => music.album().map(str::to_string),
+        "year" => music.year().map(|y| y.to_string()),
+        "duration" => music.duration().map(|d| {
+            duration_to_string(duration: Option<Duration>)
+            format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+        }),
+        _ => None,
     }
 }
-    */
 
 
 
