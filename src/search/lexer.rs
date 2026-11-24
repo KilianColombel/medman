@@ -14,6 +14,8 @@ pub enum Token {
     LParen, // (
     RParen, // )
     Bang,   // !
+    // \ ignoer et l'apostophe
+    // title:'Dam That River (2022 Remaster)'
 }
 
 /// Reads a quoted string starting at the opening quote.
@@ -69,6 +71,7 @@ pub fn split_field(word: &str) -> Option<(Field, &str)> {
         "artist" => Some(Field::Artist),
         "album" => Some(Field::Album),
         "duration" => Some(Field::Duration),
+        "year"=> Some(Field::Year),
         _ => None,
     }?;
     Some((field, value))
