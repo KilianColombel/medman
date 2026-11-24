@@ -340,9 +340,11 @@ classDiagram
         <<enum>>
         Scan
         Search
+        load
         Write2Md
         Write2M3u
         Write2Json
+        Write2Csv
         Save
         Tag
         Scrap
@@ -551,6 +553,47 @@ Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
 `load` is an internal function that reads the JSON catalog.
 
+#### How *enum*  ExportFormat works
+The `ExportFormat` enum gathers every output format in one place. The rest of the
+program only handles an `ExportFormat` and calls its methods, without knowing which
+writing function is used behind. This is the output abstraction suggested by the
+subject: adding a new format only means adding a variant and its match arms.
+
+
+```rust
+pub enum ExportFormat { Markdown, M3u, Json, Csv }
+
+impl ExportFormat {
+    /// Writes the catalog to `output` with the matching write2* function.
+    pub fn write(&self, catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>;
+
+    /// Returns the file extension of the format, without the dot ("md", "m3u", "json", "csv").
+    pub fn extension(&self) -> &'static str;
+}
+```
+
+```mermaid
+flowchart LR
+    FMT["ExportFormat<br/>.write()<br/>.extension()"]
+
+    subgraph MOD [mod.rs/]
+        subgraph TOL [tools.rs/]
+        MD
+        M3U
+        JSON
+        CSV
+    end
+        FMT -->|Markdown| MD[write2md]
+        FMT -->|M3u| M3U[write2m3u]
+        FMT -->|Json| JSON[write2json]
+        FMT -->|Csv| CSV[write2csv]
+    end
+
+    MD --> F1[(.md)]
+    M3U --> F2[(.m3u)]
+    JSON --> F3[(.json)]
+    CSV --> F4[(.csv)]
+```
 #### Planned `save` command :
 
 `save` writes the current catalog to a file. Without option, it is saved as JSON in the user data directory (catalog.json). With `--format`, it is exported as Markdown, M3U or JSON in the current directory, or to the path given with `--output`. By default new content is added to the existing file; `--hard` replaces it. save playlist [name] exports a playlist with the same options.
