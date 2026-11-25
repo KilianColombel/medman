@@ -166,6 +166,10 @@ pub fn search(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::musicfile::MusicFile;
+    use std::path::Path;
+    use std::time::Duration;
+
 
     #[test]
     fn normalize_cases() {
@@ -240,5 +244,47 @@ mod tests {
         assert_eq!(format_duration(59), "00:00:59");
         assert_eq!(format_duration(61), "00:01:01");
         assert_eq!(format_duration(3661), "01:01:01");
+    }
+
+// test_matches_music
+
+    /// In-memory MusicFile (year 2020, duration 00:03:05).
+    /// The file does not exist, so `MusicFile::new` gives all `None`,
+    /// then we fill in the fields we need.
+    fn song(title: &str, artist: &str, album: &str) -> MusicFile {
+        let mut m = MusicFile::new(Path::new("fake.mp3"));
+        m.title = Some(title.to_string());
+        m.artist = Some(artist.to_string());
+        m.album = Some(album.to_string());
+        m.year = Some(2020);
+        m.duration = Some(Duration::from_secs(185));
+        m
+    }
+
+    /// Builds a leaf of the query tree.
+    fn filter(field: Field, value: Value) -> Query {
+        Query::Filter { field, value }
+    }
+    fn contains(field: Field, s: &str) -> Query {
+        filter(field, Value::Contains(s.to_string()))
+    }
+    fn equal(field: Field, s: &str) -> Query {
+        filter(field, Value::Equal(s.to_string()))
+    }
+    fn joker(field: Field, s: &str) -> Query {
+        filter(field, Value::Joker(s.to_string()))
+    }
+    fn range(field: Field, a: Option<&str>, b: Option<&str>) -> Query {
+        filter(
+            field,
+            Value::Range {
+                start: a.map(str::to_string),
+                end: b.map(str::to_string),
+            },
+        )
+    }
+    /// Shortcut to box a query (And / Or / Not take boxed sub-queries).
+    fn b(q: Query) -> Box<Query> {
+        Box::new(q)
     }
 }
