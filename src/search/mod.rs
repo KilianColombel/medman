@@ -1,7 +1,6 @@
 pub mod lexer;
 pub mod parser;
 pub mod types;
-use crate::files::media::duration_to_string;
 use crate::files::musicfile::Music;
 // Allows using Unicode normalization (NFD, NFC, etc.)
 use unicode_normalization::UnicodeNormalization;
@@ -67,6 +66,7 @@ pub fn wildcard_match(pattern: &str, text: &str) -> bool{
     return true
 
 }
+<<<<<<< HEAD
 
 
 pub fn tag_value<M: Music>(music: &M, tag: &str) -> Option<String> {
@@ -80,11 +80,31 @@ pub fn tag_value<M: Music>(music: &M, tag: &str) -> Option<String> {
             //format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
             todo!()
         }),
+=======
+// fix :  hh:mm:ss 
+fn format_duration(total: u64) -> String {
+    let hours = total / 3600;
+    let minutes = (total % 3600) / 60;
+    let seconds = total % 60;
+    format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+}
+/// Reads the requested field of a song and converts it to text.
+/// Returns `Some(text)` if the song has this tag, `None` otherwise.
+/// The duration is formatted as HH:MM:SS (fixed length) so that
+/// comparing strings gives the same order as comparing durations.
+pub fn tag_value<M: Music>(music: &M, tag:&Field ) -> Option<String> {
+   match tag {
+        Field::Title => music.title().map(str::to_string),
+        Field::Artist => music.artist().map(str::to_string),
+        Field::Album => music.album().map(str::to_string),
+        // return Some("2020".to_string()) for exemple 
+        Field::Year => music.year().map(|y| y.to_string()),
+        // as_sec()____convert to seconds 
+        Field::Duration => music.duration().map(|d| format_duration(d.as_secs())),
+>>>>>>> 3c1b265 (search: add tag_value to read a song tag as text)
         _ => None,
     }
 }
-
-
 
 
 
