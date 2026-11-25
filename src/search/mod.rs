@@ -1,6 +1,7 @@
 pub mod lexer;
 pub mod parser;
 pub mod types;
+use self::types::{Field, Query, Value};
 use crate::files::musicfile::Music;
 // Allows using Unicode normalization (NFD, NFC, etc.)
 use unicode_normalization::UnicodeNormalization;
@@ -76,7 +77,7 @@ fn format_duration(total: u64) -> String {
 /// Returns `Some(text)` if the song has this tag, `None` otherwise.
 /// The duration is formatted as HH:MM:SS (fixed length) so that
 /// comparing strings gives the same order as comparing durations.
-pub fn tag_value<M: Music>(music: &M, tag:&Field ) -> Option<String> {
+pub fn tag_value<M: Music>(music: &M, tag:Field ) -> Option<String> {
    match tag {
         Field::Title => music.title().map(str::to_string),
         Field::Artist => music.artist().map(str::to_string),
@@ -142,7 +143,25 @@ pub fn matches_music<M: Music>(music: &M, query: &Query) -> bool {
     }
 }
 
+/* __________first version________________________
 
+/// Parses the query text once, then keeps only the songs that match.
+/// Returns a new catalog containing clones of the matching songs.
+/// Invalid query -> AppError::WrongQuery (no panic).
+pub fn search(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
+    // 1. Parse once. If the text is not a valid query, stop here with an error.
+    let query = parser::parse(text).map_err(|_| AppError::WrongQuery)?;
+
+    // 2. Walk through the catalog and keep the matching songs.
+    let mut result = Catalog::new();
+    for music in catalog.iter() {
+        if matches_music(music, &query) {
+            result.add(music.clone());
+        }
+    }
+    Ok(result)
+}
+    */ 
 
 #[cfg(test)]
 mod tests {
@@ -213,5 +232,13 @@ mod tests {
         assert!(!wildcard_match("a*b*b*c", "abc"));
         // two distinct 'b' are present
         assert!(wildcard_match("a*b*b*c", "abbc"));
+    }
+    // test  format_duration()
+     #[test]
+    fn test_format_duration() {
+        assert_eq!(format_duration(0), "00:00:00");
+        assert_eq!(format_duration(59), "00:00:59");
+        assert_eq!(format_duration(61), "00:01:01");
+        assert_eq!(format_duration(3661), "01:01:01");
     }
 }
