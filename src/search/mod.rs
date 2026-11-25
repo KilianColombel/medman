@@ -287,4 +287,52 @@ mod tests {
     fn b(q: Query) -> Box<Query> {
         Box::new(q)
     }
+    // ---------- Test 1: every kind of Filter ----------
+
+    #[test]
+    fn matches_music_all_filters() {
+        let m = song("Été Indien", "Joe Dassin", "Best of");
+
+        // Contains (case and accents ignored)
+        assert!(matches_music(&m, &contains(Field::Title, "ete")));
+        assert!(matches_music(&m, &contains(Field::Title, "INDIEN")));
+        assert!(!matches_music(&m, &contains(Field::Title, "hiver")));
+        assert!(matches_music(&m, &contains(Field::Artist, "dassin")));
+        assert!(matches_music(&m, &contains(Field::Album, "best")));
+        assert!(matches_music(&m, &contains(Field::Year, "20")));
+
+        // Equal (exact match after normalization)
+        assert!(matches_music(&m, &equal(Field::Title, "ETE INDIEN")));
+        assert!(!matches_music(&m, &equal(Field::Title, "ete")));
+        assert!(matches_music(&m, &equal(Field::Year, "2020")));
+        assert!(matches_music(&m, &equal(Field::Duration, "00:03:05")));
+
+        // Wildcard (joker)
+        assert!(matches_music(&m, &joker(Field::Title, "ETE*")));
+        assert!(matches_music(&m, &joker(Field::Title, "*indien")));
+        assert!(matches_music(&m, &joker(Field::Artist, "j*n")));
+        assert!(matches_music(&m, &joker(Field::Album, "*")));
+        assert!(!matches_music(&m, &joker(Field::Album, "*story")));
+
+        // Range (inclusive bounds, optional bounds)
+        assert!(matches_music(&m, &range(Field::Title, Some("a"), Some("f"))));
+        assert!(!matches_music(&m, &range(Field::Title, Some("m"), Some("z"))));
+        assert!(matches_music(&m, &range(Field::Title, None, Some("f")))); // no lower bound
+        assert!(matches_music(&m, &range(Field::Title, Some("a"), None))); // no upper bound
+        assert!(matches_music(&m, &range(Field::Title, None, None)));      // no bounds at all
+        assert!(matches_music(&m, &range(Field::Year, Some("2020"), Some("2020")))); // inclusive
+        assert!(matches_music(&m, &range(Field::Year, Some("2010"), Some("2025"))));
+        assert!(!matches_music(&m, &range(Field::Year, Some("2021"), None)));
+        assert!(matches_music(&m, &range(Field::Duration, Some("00:03:00"), Some("00:04:00"))));
+        assert!(!matches_music(&m, &range(Field::Duration, Some("00:04:00"), None)));
+
+        // Missing tag: every Filter is false
+        let mut no_album = song("x", "y", "z");
+        no_album.album = None;
+        assert!(!matches_music(&no_album, &contains(Field::Album, "")));
+        assert!(!matches_music(&no_album, &equal(Field::Album, "z")));
+        assert!(!matches_music(&no_album, &joker(Field::Album, "*")));
+        assert!(!matches_music(&no_album, &range(Field::Album, None, None)));
+    }
+
 }
