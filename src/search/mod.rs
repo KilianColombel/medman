@@ -334,5 +334,59 @@ mod tests {
         assert!(!matches_music(&no_album, &joker(Field::Album, "*")));
         assert!(!matches_music(&no_album, &range(Field::Album, None, None)));
     }
+      // ---------- Test 2: And / Or / Not ----------
 
+    #[test]
+    fn matches_music_all_combinations() {
+        let m = song("Love Story", "Taylor Swift", "Fearless");
+        let t = || contains(Field::Title, "love"); // always true for this song
+        let f = || contains(Field::Title, "xyz");  // always false for this song
+
+        // And: truth table
+        assert!(matches_music(&m, &Query::And(b(t()), b(t()))));
+        assert!(!matches_music(&m, &Query::And(b(t()), b(f()))));
+        assert!(!matches_music(&m, &Query::And(b(f()), b(t()))));
+        assert!(!matches_music(&m, &Query::And(b(f()), b(f()))));
+
+        // Or: truth table
+        assert!(matches_music(&m, &Query::Or(b(t()), b(t()))));
+        assert!(matches_music(&m, &Query::Or(b(t()), b(f()))));
+        assert!(matches_music(&m, &Query::Or(b(f()), b(t()))));
+        assert!(!matches_music(&m, &Query::Or(b(f()), b(f()))));
+
+        // Not (and double negation)
+        assert!(matches_music(&m, &Query::Not(b(f()))));
+        assert!(!matches_music(&m, &Query::Not(b(t()))));
+        assert!(matches_music(&m, &Query::Not(b(Query::Not(b(t()))))));
+
+        // Tree from the diagram: And( Not(artist:"a"), album:"c" )
+        let q = Query::And(
+            b(Query::Not(b(contains(Field::Artist, "a")))),
+            b(contains(Field::Album, "c")),
+        );
+        assert!(matches_music(&song("t", "bob", "disc"), &q));    // no "a" in artist, "c" in album
+        assert!(!matches_music(&song("t", "alice", "disc"), &q)); // artist contains "a"
+        assert!(!matches_music(&song("t", "bob", "xyz"), &q));    // album has no "c"
+
+        // Mix of different Filter kinds inside Or / And
+        let mix = Query::Or(
+            b(Query::And(
+                b(joker(Field::Title, "love*")),
+                b(range(Field::Year, Some("2010"), Some("2025"))),
+            )),
+            b(equal(Field::Artist, "inconnu")),
+        );
+        assert!(matches_music(&m, &mix));
+
+        // Missing tag: the Filter is false, Not turns it into true
+        let mut no_album = song("x", "y", "z");
+        no_album.album = None;
+        let missing = || contains(Field::Album, "a");
+        assert!(!matches_music(&no_album, &missing()));
+        assert!(matches_music(&no_album, &Query::Not(b(missing()))));
+        assert!(matches_music(&no_album, &Query::Or(b(missing()), b(contains(Field::Title, "x")))));
+        assert!(!matches_music(&no_album, &Query::And(b(missing()), b(contains(Field::Title, "x")))));
+    }
 }
+    
+    
