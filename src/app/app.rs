@@ -2,12 +2,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use super::cli::self;
-use super::commands::{Commands, CliArguments};
+use super::commands::{Commands, CliArguments, TagAction};
 use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
 use crate::export::{write2json, write2m3u, write2md, write2csv, load, choose_output};
+use crate::enrich::tag::{add_tags, remove_tags};
 
 /// Holds the catalog for an application session.
 pub struct App {
@@ -123,8 +124,16 @@ impl App {
                 fmt.write(&matches, &path, hard)?;
                 Ok(None)
             }
-            Commands::Tag { tag, query } => {
-                Err(AppError::NotImplemented)
+            Commands::Tag { action, from } => {
+                let mut catalog : Catalog = match from {
+                    Some(path) => load(&path)?,
+                    None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
+                };
+                match action {
+                    TagAction::Add {query, tag} => add_tags(&mut catalog, &query, &tag)?,
+                    TagAction::Remove {query, tag} => remove_tags(&mut catalog, &query, &tag)?,
+                }
+                Ok(None)
             }
             Commands::Scrap { query } => {
                 Err(AppError::NotImplemented)
