@@ -65,23 +65,7 @@ pub fn wildcard_match(pattern: &str, text: &str) -> bool{
     }
     return true
 
-}
-<<<<<<< HEAD
-
-
-pub fn tag_value<M: Music>(music: &M, tag: &str) -> Option<String> {
-    match tag {
-        "artist" => music.artist().map(str::to_string),
-        "title" => music.title().map(str::to_string),
-        "album" => music.album().map(str::to_string),
-        "year" => music.year().map(|y| y.to_string()),
-        "duration" => music.duration().map(|d| {
-            //duration_to_strigit rm --cached test_format.mdng(duration: Option<Duration>)
-            //format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
-            todo!()
-        }),
-=======
-// fix :  hh:mm:ss 
+}// fix :  hh:mm:ss 
 fn format_duration(total: u64) -> String {
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;
@@ -100,9 +84,61 @@ pub fn tag_value<M: Music>(music: &M, tag:&Field ) -> Option<String> {
         // return Some("2020".to_string()) for exemple 
         Field::Year => music.year().map(|y| y.to_string()),
         // as_sec()____convert to seconds 
-        Field::Duration => music.duration().map(|d| format_duration(d.as_secs())),
->>>>>>> 3c1b265 (search: add tag_value to read a song tag as text)
-        _ => None,
+        Field::Duration => music.duration().map(|d| format_duration(d.as_secs())),        _ => None,
+    }
+}
+    /*
+        And
+       /   \
+     Not   Filter(album, "c")
+      |
+     Filter(artist, "a")
+   */
+/// Returns true if the song matches the query tree.
+/// Follows the shape of the tree: Filter checks one tag,
+/// And / Or combine two results, Not inverts one.
+pub fn matches_music<M: Music>(music: &M, query: &Query) -> bool {
+    match query {
+        // Leaf of the tree: the only place where we actually look at the song
+        Query::Filter { field, value } => {
+            // 1. Read the tag as text and normalize it (lowercase, no accents).
+            // Missing tag -> Filter is false; it is Not that turns it into true.
+            let tag = match tag_value(music, *field) {
+                Some(t) => normalize(&t),
+                None => return false,
+            };
+
+            // 2. Compare with the query value. The query side is normalized too,
+            // so both sides are in the same form (the parser keeps the raw text).
+            match value {
+                // The tag contains the text
+                Value::Contains(x) => tag.contains(&normalize(x)),
+                // The tag is exactly the text
+                Value::Equal(x) => tag == normalize(x),
+                // The tag matches the pattern with '*' wildcards
+                Value::Joker(p) => wildcard_match(&normalize(p), &tag),
+                // start <= tag <= end (lexicographic order)
+                Value::Range { start, end } => {
+                    // No lower bound -> no limit on that side
+                    let after_start = match start {
+                        Some(a) => normalize(a) <= tag,
+                        None => true,
+                    };
+                    // No upper bound -> no limit on that side
+                    let before_end = match end {
+                        Some(b) => tag <= normalize(b),
+                        None => true,
+                    };
+                    after_start && before_end
+                }
+            }
+        }
+        // Both sides must match
+        Query::And(l, r) => matches_music(music, l) && matches_music(music, r),
+        // At least one side must match
+        Query::Or(l, r) => matches_music(music, l) || matches_music(music, r),
+        // The opposite of the sub-query
+        Query::Not(q) => !matches_music(music, q),
     }
 }
 
