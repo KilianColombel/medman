@@ -40,6 +40,14 @@ pub enum Commands {
         /// Directory to scan (defaults to the current directory)
         #[arg(long)]
         path: Option<PathBuf>,
+        /// Fill the missing infos (None) with data from the web.
+        ///
+        /// With --scrap: after the scan, medman searches the web
+        /// to complete the empty fields (title, artist, year...).
+        /// Without --scrap: only the metadata stored in the file
+        /// (ID3, EXIF...) is used, so some fields can stay None.
+        #[arg(long)]
+        scrap: bool,
     },
 
     /// Search the saved catalog
@@ -141,12 +149,7 @@ pub enum Commands {
         query: String,
     },
 
-    /// Enrich matching media with web data
-    #[command(name = "scrap")]
-    Scrap {
-        /// Search query
-        query: String,
-    },
+
 }
 
 impl Commands {
@@ -161,7 +164,6 @@ impl Commands {
             Self::Write2Csv { .. } => "write2csv",
             Self::Save { .. } => "save",
             Self::Tag { .. } => "tag",
-            Self::Scrap { .. } => "scrap",
         }
     }
 }
