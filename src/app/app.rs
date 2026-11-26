@@ -50,7 +50,7 @@ impl App {
     /// Runs a command and borrows the catalog held by the app when there is one to display.
     pub fn exec(&mut self, command: Commands) -> Result<Option<&Catalog>, AppError> {
         match command {
-            Commands::Scan {path} => {
+            Commands::Scan {path,scrap} => {
                 // if the user gives a path of a folder, we pass it to scan
                 let folder = match path {
                     Some(p)=>p,
@@ -59,7 +59,7 @@ impl App {
                 };
                 // we call scan, which returns a Result<Catalog, AppError> for this folder
                 let catalog = scan(&folder)?;
-                
+                if scrap{};
                 // we set the catalog field of App to the catalog we got from scan,
                 // so the catalog is moved into the app
                 self.catalog = Some(catalog);
@@ -134,9 +134,6 @@ impl App {
                     TagAction::Remove {query, tag} => remove_tags(&mut catalog, &query, &tag)?,
                 }
                 Ok(None)
-            }
-            Commands::Scrap { query } => {
-                Err(AppError::NotImplemented)
             }
         }
     }
