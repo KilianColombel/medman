@@ -1,16 +1,41 @@
 use crate::files::catalog::Catalog;
 
-pub fn fill_none_fields(catalog:&mut Catalog){ 
+//todo: structs with the same shape as the musicbrainz JSON (derive Deserialize)
 
-    for m in catalog.music.iter_mut(){
-        //if artist and album and year are all some(..)
-        if m.artist.is_some() && m.album.is_some() && m.year.is_some(){
+pub fn fill_none_fields(catalog: &mut Catalog) {
+    for m in catalog.music.iter_mut() {
+        //if artist and album and year are all Some(..)
+        if m.artist.is_some() && m.album.is_some() && m.year.is_some() {
             continue;
         }
-        //todo: answer=code that asks musicbrainz for the infos of the current music
-        //todo: fill each field only if it is None and the answer has a value,
-            //if it's not the case then leave it None  
-        //todo: we have to wait 1 second because of musicbrainz rule
-        // the for loop then moves to the next music automatically
+        //todo: build the query:
+            //if title is Some(..), use it
+            //else use the file name without extension
+            //if we still have nothing, continue to the next music
+            //if artist is Some(..), add it to the query
+        //todo: build the url: musicbrainz API address + query + fmt=json
+        //todo: send the request with ureq, with a User-Agent
+        //todo: we wait 1 second because of musicbrainz rule
+            //we wait here, right after the request, so we never skip it with a continue
+        //todo: if the request failed (no network...), continue to the next music
+        //todo: get the answer as text (JSON)
+        //todo: we turn the text (JSON) into our musicbrainz structs with serde_json::from_str
+            //if it fails (the text is not what we expected) we continue to the next music
+        //todo: we take the first recording of the answer
+            //the answer has a list of recordings because one title can match many songs:
+            //the original, live versions, covers by other artists, or other songs with the same title
+            //musicbrainz sorts them by relevance so the first one is the closest to our query
+            //(that's why adding the artist in the query helps to get the right version)
+            //if the list is empty (no result) we continue to the next music
+        //todo: if artist is None and the recording has an artist-credit name, we fill it
+            //else we leave it None
+        //todo: if album is None and the recording has a release title, we fill it
+            //we take the first release because a song can be on many albums
+            //else we leave it None
+        //todo: if year is None and the release has a date, we fill it
+            //the date looks like "2008-11-11" so we keep only the 4 first characters "2008"
+            //then we turn them into a number (i32) because year is an Option<i32>
+            //if it fails we leave it None
+        //the for loop then moves to the next music automatically
     }
 }
