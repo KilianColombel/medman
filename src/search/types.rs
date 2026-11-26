@@ -7,6 +7,7 @@ pub enum Field {
     Title,
     Artist,
     Album,
+    Year,
     Duration,
 }
 

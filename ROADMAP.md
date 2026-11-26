@@ -340,9 +340,11 @@ classDiagram
         <<enum>>
         Scan
         Search
+        load
         Write2Md
         Write2M3u
         Write2Json
+        Write2Csv
         Save
         Tag
         Scrap
@@ -550,38 +552,74 @@ We aim to create a syntax that understands the following tokens :
 
 An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 
-## The export engine
+## The export module
 <span style="color:gray">[Alban Vautier]</span>
 
 Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
 
 `load` is an internal function that reads the JSON catalog.
 
-#### Planned `save` command :
+#### How *enum*  ExportFormat works :
+The `ExportFormat` enum gathers every output format in one place. The rest of the program only handles an `ExportFormat` and calls its methods, without knowing which writing function is used behind as hinted by the subject. This way, adding a new format only means adding a variant and its match arms.
 
-`save` writes the current catalog to a file. Without option, it is saved as JSON in the user data directory (catalog.json). With `--format`, it is exported as Markdown, M3U or JSON in the current directory, or to the path given with `--output`. By default new content is added to the existing file; `--hard` replaces it. save playlist [name] exports a playlist with the same options.
 
-```mermaid
-flowchart TB
-    S[medman save] --> S0["(no option)<br/>user/catalog.json"]
-    S --> SF["--format [fmt]<br/>./auto_name.fmt"]
-    S --> SO["--output [path]<br/>path/to/new/file.*"]
-    S --> SP["playlist [name]<br/>exports the playlist<br/>(--format, --output, --hard)"]
-    S -.-> SH["--hard<br/>replaces the file<br/>(otherwise appends)"]
+```rust
+pub enum ExportFormat { Markdown, M3u, Json, Csv }
+
+impl ExportFormat {
+    /// Writes the catalog to `output` with the matching write2* function.
+    pub fn write(&self, catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>;
+
+    /// Returns the file extension of the format, without the dot ("md", "m3u", "json", "csv").
+    pub fn extension(&self) -> &'static str;
+}
 ```
 
-#### Planned `playlist` command :
+```mermaid
+flowchart LR
+    FMT["ExportFormat<br/>.write()<br/>.extension()"]
 
-`playlist` manages playlists stored as JSON catalogs in the user data directory (`playlists/`). `playlist list` (or `playlist` alone) shows all saved playlists. `playlist new [name]` creates a playlist from the current catalog; it fails if the name already exists. `playlist add [name] [query]` runs the query and adds the matching music to the playlist; without a query, the TUI adds the current catalog and the CLI returns an error. `playlist delete [name]` removes the playlist without confirmation. To play a playlist in an external player, export it with `save playlist [name] --format m3u`.
+    subgraph MOD [mod.rs/]
+        subgraph TOL [tools.rs/]
+        MD
+        M3U
+        JSON
+        CSV
+    end
+        FMT -->|Markdown| MD[write2md]
+        FMT -->|M3u| M3U[write2m3u]
+        FMT -->|Json| JSON[write2json]
+        FMT -->|Csv| CSV[write2csv]
+    end
+
+    MD --> F1[(.md)]
+    M3U --> F2[(.m3u)]
+    JSON --> F3[(.json)]
+    CSV --> F4[(.csv)]
+```
+#### How `save` command works :
+
+`save` is a command that saves a catalog to a file by calling the `write()` method.
+
+- **Catalog used:** either `self.catalog`, or the catalog given with the `--from` argument.
+- **Content:** it can be filtered by an optional `query`, which calls `search`.
+- **Location:** by default, the file is stored in the user data directory (`<data_dir>/medman/catalog.<extension>`), or at the path given by `--output` if its folder exists; otherwise, an error is returned.
+- **Format:** `--format` lets you choose the type of the saved file. The default is JSON.
+- **Overwrite:** by default, the content is added to the existing file; `--hard` replaces it.
 
 ```mermaid
-flowchart TB
-    P[medman playlist] --> PL["list (or nothing)<br/>shows all playlists"]
-    P --> PN["new [name]<br/>write2json of the current catalog<br/>into user/playlists/<br/>error if it already exists"]
-    P --> PA["add [name]<br/>error if it does not exist"]
-    PA --> PA1["no query<br/>TUI: current catalog<br/>CLI: error"]
-    PA --> PA2["[query]<br/>runs search then adds"]
-    P --> PD["delete [name]<br/>deletes the playlist<br/>no confirmation"]
+flowchart LR
+    S[save] --> C{catalog?}
+    C -->|--from| L[load file]
+    C -->|otherwise| MEM[self.catalog]
+    MEM -->|not_exist| Err[AppError]
+    L --> Q{query?}
+    MEM -->|exist| Q
+    Q -->|yes| SR[search]
+    Q -->|no| CO
+    SR --> CO["choose_output<br/>(--format, --output)"]
+    CO --> W["ExportFormat::write<br/>(--hard)"]
+    W --> F[(file)]
 ```
 
 #### Proposed interfaces between modules
@@ -593,6 +631,7 @@ flowchart TB
 | `write2md(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`    |
 | `write2m3u(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`   |
 | `write2json(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`  |
+`write2csv(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`
 | `save(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`        |
 | `load(path: &Path) -> Result<Catalog, AppError>`                                    |
 | `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>`            |

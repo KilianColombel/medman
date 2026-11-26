@@ -19,6 +19,25 @@ impl CliArguments {
     }
 }
 
+/// Action possible with tag
+#[derive(Debug, Subcommand)]
+pub enum TagAction {
+    /// Add a tag to the matching media
+    Add {
+        /// Search query
+        query: String,
+        /// tag name
+        tag: String,
+    },
+    /// Remove a tag to the matching media
+    Remove{
+        /// Search query
+        query: String,
+        /// tag name
+        tag: String,
+    },
+}
+
 /// Commands available to the command-line and interactive interfaces
 ///
 /// Here are some examples :
@@ -143,10 +162,12 @@ pub enum Commands {
     /// Add a tag to matching media
     #[command(name = "tag")]
     Tag {
-        /// Tag to add
-        tag: String,
-        /// Search query
-        query: String,
+        /// TagAction
+        #[command(subcommand)]
+        action: TagAction,
+        /// Select the file to load
+        #[arg(long)]
+        from: Option<PathBuf>,
     },
 
 

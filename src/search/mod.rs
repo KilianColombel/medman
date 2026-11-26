@@ -1,29 +1,29 @@
 pub mod lexer;
 pub mod parser;
 pub mod types;
+pub mod normalize;
+pub mod matching;
+pub fn search(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
+    // 1. Parse once. If the text is not a valid query, stop here with an error.
+    let query = parser::parse(text).map_err(|_| AppError::WrongQuery)?;
 
-/*
-Query: artist:"Fleetwood Mac" AND title:"Dreams"
+    // 2. Walk through the catalog and keep the matching songs.
+    let mut result = Catalog::new();
+    for music in catalog.iter() {
+        if matches_music(music, &query) {
+            result.add(music.clone());
+        }
+    }
+    Ok(result)
+}
 
-Purpose:
-It takes a query written by the user, such as
-artist:"Fleetwood Mac" AND title:"Dreams",
-and returns a new catalogue containing only the tracks that match the query.
-*/
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::musicfile::MusicFile;
+    use std::path::Path;
+    use std::time::Duration;
+    
 
-/*
-How it works:
 
-It consists of three tools working together:
-
-The lexer splits the text into small tokens (a field, a string, AND, etc.).
-
-The parser organizes these tokens into a tree, while respecting operator precedence
-(NOT before AND, AND before OR).
-
-The evaluator (matches_music) returns true or false for a track
-by evaluating this tree.
-
-The search function repeats this process for the entire catalogue
-and keeps only the tracks that return true.
-*/
+}
