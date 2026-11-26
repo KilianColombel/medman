@@ -8,11 +8,14 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
         if m.artist.is_some() && m.album.is_some() && m.year.is_some() {
             continue;
         }
-        //todo: build the query:
-            //if title is Some(..), use it
-            //else use the file name without extension
-            //if we still have nothing, continue to the next music
-            //if artist is Some(..), add it to the query
+        let title= match &m.title {
+            Some(t) => t.clone(),
+            None =>continue,//todo : else use the file name without extension,
+        };
+        let mut query=format!("recording:\"{}\"",title); 
+        if let Some(a) = &m.artist {
+            query = format!("{} AND artist:\"{}\"", query, a);
+        }
         //todo: build the url: musicbrainz API address + query + fmt=json
         //todo: send the request with ureq, with a User-Agent
         //todo: we wait 1 second because of musicbrainz rule
