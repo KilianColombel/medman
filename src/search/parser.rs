@@ -1,5 +1,5 @@
 use super::lexer::{tokenize, Token};
-use super::types::{Field,Query, Value};
+use super::types::{Query, Value};
 pub struct Parser{
     tokens:Vec<Token>,
     pos:usize,
@@ -126,6 +126,7 @@ pub fn parse(text: &str) -> Result<Query, String>{
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::types::Field; 
     
     #[test]
      fn parse_simple_filter() {
