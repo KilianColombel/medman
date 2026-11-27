@@ -11,7 +11,7 @@ v2026-2027
 --
 * TALBI, Amel, NoEtud1, Talbi-Amel
 * OUALI, Anies, NoEtud2, Agnes51
-* VAUTIER, Alban, NoEtud3, Alban078
+* VAUTIER, Alban, 22402722, Alban078
 * COLOMBEL, Kilian, NoEtud4, KilianColombel
 --
 
@@ -52,14 +52,36 @@ Le projet initial est géré avec `cargo` et est structuré en plusieurs modules
 +
 .Répondre ici
 ....
-Bibliothèque 1 : ...
+Bibliothèque 1 : serde
+- Sérialise et désérialise les structures Rust (catalogue, musiques, images) pour les sauvegarder et les recharger.
+- https://docs.rs/serde
+
+Bibliothèque 2 : serde_json
+- Lit et écrit le catalogue au format JSON (write2json, load).
+- https://docs.rs/serde_json
+
+Bibliothèque 3 : csv
+- Écrit l'export CSV (write2csv) en échappant automatiquement les virgules et les guillemets.
+- https://docs.rs/csv
+
+Bibliothèque 4 : dirs
+- Trouve le dossier de données de l'utilisateur selon le système, pour l'emplacement par défaut de save.
+- https://docs.rs/dirs
 ....
 . Expliquez le rôle de chacun des modules/fichiers du projet et examinez attentivement les exportations (mot-clé `pub`)
 +
 .Répondre ici
 ....
-Modules
-Fichiers
+Module : export
+Exporte un catalogue dans différents formats (JSON, Markdown, M3U, CSV) et le recharge depuis un JSON.
+- mod.rs : l'enum ExportFormat (pub) avec write() et extension(). Ré-exporte les fonctions de tools avec pub use, pour qu'on les appelle directement avec export::write2md.
+- tools.rs : write2json, write2md, write2m3u, write2csv, load et choose_output sont pub. format_duration est pub(super) : visible dans tout le module export (pour les tests), mais pas ailleurs. write_music_rows et write_images_rows sont privées.
+- tests.rs : les tests du module, compilés uniquement avec cargo test (#[cfg(test)]).
+
+Module : enrich
+Ajoute ou retire des tags sur les médias d'un catalogue.
+- tag.rs : add_tags et remove_tags sont pub. matching_paths est privée.
+- tests.rs : les tests du module (#[cfg(test)]).
 ....
 
 == Structure de données initiale pour les fichiers audio
@@ -131,3 +153,10 @@ Pour la généralisation, vous pouvez vous restreindre à un sous-ensemble des f
 
 
 == Usage de l'IA
+
+[Alban Vautier]
+J'ai utilisé Claude Pour :
+- les fonctions principales de mes partie, il me donnait des indices et des explications quand j'etait perdu ou qu'un bug (comprendre les erreur donner par le compilateur) presistant.
+- Il a mis en forme le coté les description que je lui envoyer pour rendre sa plus propre et sans faute d'orthographe pour la documentation et la ROADMAP(schema et texte).
+- Gestion de git (comment faire des merge sans tout cassé)
+- Explication des different bibliotheque et de comment les utiliser sans me donner de reponse
