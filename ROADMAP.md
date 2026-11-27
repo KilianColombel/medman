@@ -555,10 +555,6 @@ An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 ## The export module
 <span style="color:gray">[Alban Vautier]</span>
 
-Planned functions : `write2md`, `write2m3u`, `write2json`, `save`, `load`
-
-`load` is an internal function that reads the JSON catalog.
-
 #### How *enum*  ExportFormat works :
 The `ExportFormat` enum gathers every output format in one place. The rest of the program only handles an `ExportFormat` and calls its methods, without knowing which writing function is used behind as hinted by the subject. This way, adding a new format only means adding a variant and its match arms.
 
@@ -579,8 +575,8 @@ impl ExportFormat {
 flowchart LR
     FMT["ExportFormat<br/>.write()<br/>.extension()"]
 
-    subgraph MOD [mod.rs/]
-        subgraph TOL [tools.rs/]
+    subgraph MOD [mod.rs]
+        subgraph TOL [tools.rs]
         MD
         M3U
         JSON
@@ -622,6 +618,41 @@ flowchart LR
     W --> F[(file)]
 ```
 
+## The enrich module : tags [Alban Vautier] scrap [...]
+
+#### Tag :
+
+`tag` adds or removes a tag on the media of a catalog. Tags are meant to classify media, so that searches can later target a given tag (search support to be confirmed).
+
+- **Actions:** `tag add <tag> <query>` adds the tag, `tag remove <tag> <query>` removes it.
+  Both the tag name and the query are required.
+- **Target:** only the media matching the query are modified.
+- **Catalog used:** the catalog given with `--from`, which is then rewritten with the new tags;
+  otherwise `self.catalog`, which is updated in memory.
+- **Duplicates:** a media never holds the same tag twice (tags are stored in a `BTreeSet`).
+
+#### Write2* functions :
+
+The `write2*` commands export the media matching a query. The catalog comes from `--from`,
+otherwise from `self.catalog`. With `--hard` the output file is replaced, otherwise the new content is added to it.
+
+- `write2json`: the whole catalog, reloadable with `load`; without `--hard`, media already present are skipped.
+- `write2md`: a music table and an image table; new rows go at the end of each table.
+- `write2m3u`: a playlist of the music for players like VLC.
+- `write2csv`: one line per music, with a single header.
+
+Missing fields are written as `N/A` in Markdown and left empty in CSV and M3U.
+The duration is written as `HH:MM:SS` (in seconds in M3U, or `-1` if unknown).
+`write2md` returns `InvalidMarkdown` if the existing file has no `## Images` section.
+
+`load` reads a JSON catalog written by `write2json`; it is used by `--from` in every command.
+
+#### Errors added in export part :
+- `JsonError` / `CsvError`: a JSON or CSV file could not be read or written.
+- `NoCatalog`: no catalog in memory and no `--from` given.
+- `NoDataDir`: the user data directory could not be found.
+- `InvalidMarkdown`: appending to a Markdown file that was not created by medman.
+
 #### Proposed interfaces between modules
 
 | signature                                                                           |
@@ -631,8 +662,9 @@ flowchart LR
 | `write2md(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`    |
 | `write2m3u(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`   |
 | `write2json(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`  |
-`write2csv(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`
-| `save(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`        |
+| `write2csv(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`|
+| `choose_output(format: Option<ExportFormat>, output: Option<&Path>) -> Result<(PathBuf, ExportFormat),AppError>`|
 | `load(path: &Path) -> Result<Catalog, AppError>`                                    |
-| `tag(catalog: &Catalog, query: &str, tag: &str) -> Result<(), AppError>`            |
 | `scrap(catalog: &Catalog, query: &str) -> Result<(), AppError>`                     |
+|`add_tags(catalog: &mut Catalog, query: &str, tag: &str) -> Result<(), AppError>`|
+|`remove_tags(catalog: &mut Catalog, query: &str, tag: &str) -> Result<(), AppError>`|
