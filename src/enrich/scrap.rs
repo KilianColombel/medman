@@ -65,17 +65,19 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
             Some(premier_record)=>premier_record,
             None=>continue,
         };
-        if m.artist.is_none(){
+        if m.artist.is_none() {
             if let Some(first_artist)= first_recording.artist_credit.first(){
-                //we give a copy of the name we should not move it because 
+                //we give a copy of the name we should not move it because first give as a refernece on it's value  
                 m.artist=Some(first_artist.name.clone());
             }; 
         }
-        //todo: if artist is None and the recording has an artist-credit name, we fill it
-            //else we leave it None
-        //todo: if album is None and the recording has a release title, we fill it
-            //we take the first release because a song can be on many albums
-            //else we leave it None
+        //same like artist we change only if it's none for the current music 
+        if m.album.is_none() {
+            if let Some(first_release)=  first_recording.releases.first()  {
+                m.album=Some(first_release.title.clone());
+            }
+        }   
+       
         //todo: if year is None and the release has a date, we fill it
             //the date looks like "2008-11-11" so we keep only the 4 first characters "2008"
             //then we turn them into a number (i32) because year is an Option<i32>
