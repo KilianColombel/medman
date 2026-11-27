@@ -402,9 +402,9 @@ Files : `src/scan/mod.rs`, `src/scan/tests.rs`, `src/files/media.rs`, `src/files
 
 - `media.rs` : `FileMetadata` (path, size, modification date) and the `Media` trait shared by every file type. `FileMetadata::new` reads the size and date from the disk and sets them to `None` if it can't. It also has `duration_to_string`, which displays a duration as `mm:ss`, `hh:mm:ss` or `NA`.
 - `musicfile.rs` : the `Music` trait and `MusicFile`, built with `MusicFile::new(path)`. It reads the ID3 tags (title, artist, album, year) with the `id3` crate and the duration with `mp3-duration`. `MusicFile` implements `Display`.
-- `imagefile.rs` : Kilian created the `ImageFile` struct for the TUI image tab, with `dimensions` always set to `None`. I completed `ImageFile::new` : it now reads the dimensions (width and height in pixels) with the `image` crate. I also added `taken_at`, the date the photo was taken (`DateTimeOriginal`), read from the EXIF data with the `kamadak-exif` crate.
+- `imagefile.rs` : Kilian created the `ImageFile` struct for the TUI image tab, with `dimensions` always set to `None`. I completed `ImageFile::new` : it now reads the dimensions (width and height in pixels) with the `image` crate. I also added `taken_at`, the date the photo was taken (`DateTimeOriginal`), read from the EXIF data with the `kamadak-exif` crate. I also added the `Image` trait (`dimensions()`, `taken_at()`), used by the export part.
 - `catalog.rs` : Kilian added the `images` list to `Catalog`, and `scan` now fills it.
-- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>`. It sorts the files by extension : `.mp3` go to `catalog.music`, `.png` and `.jpg` go to `catalog.images`, the others (e.g. `LICENSE`) are skipped. The application passes the `Catalog` to `write2json`.
+- `scan/mod.rs` : `scan` walks the directory recursively and returns a `Result<Catalog, AppError>`. It sorts the files by extension : `.mp3` go to `catalog.music`, `.png` and `.jpg` go to `catalog.images`, the others (e.g. `LICENSE`) are skipped. After the scan, the catalog is saved automatically to `catalog.json` in the user data directory (`medman/catalog.json`). With `--scrap`, the missing music tags are filled first (see the enrich module).
 - One bad file never stops the scan : an unreadable entry is skipped with a message on stderr, and a value that can't be read (no ID3 tag, no EXIF, unknown duration...) simply stays `None`.
 - `scan/tests.rs` : tests run on `tests/media` (files without extension, unreadable path, absolute paths, `.png` files stored in `catalog.images` and not in `catalog.music`).
 
@@ -416,7 +416,7 @@ Files : `src/scan/mod.rs`, `src/scan/tests.rs`, `src/files/media.rs`, `src/files
 | music : ID3 tags + duration                    | done                |
 | images : dimensions + EXIF date                | done                |
 | sort files by extension into the catalog lists | done                |
-| `scrap` : fetch the missing tags online        | optional, postponed |
+| `scrap` : fetch the missing tags online        | done but with some limits  |
 
 #### How scan works
 ```mermaid
@@ -618,7 +618,7 @@ flowchart LR
     W --> F[(file)]
 ```
 
-## The enrich module : tags [Alban Vautier] scrap [...]
+## The enrich module : tags [Alban Vautier] scrap [Amel Talbi]
 
 #### Tag :
 
@@ -630,6 +630,28 @@ flowchart LR
 - **Catalog used:** the catalog given with `--from`, which is then rewritten with the new tags;
   otherwise `self.catalog`, which is updated in memory.
 - **Duplicates:** a media never holds the same tag twice (tags are stored in a `BTreeSet`).
+
+#### Scrap :
+
+`medman scan --path <folder> --scrap` fills the missing music tags (artist, album, year) with data from MusicBrainz.
+Code : `fill_none_fields(catalog: &mut Catalog)` in `src/enrich/scrap.rs`, called by `scan` before the catalog is saved.
+
+- **Which music:** only the music with a title and at least one missing field (artist, album or year).
+- **Request:** one request per music to the MusicBrainz API, with the title (and the artist if known), sent with `ureq`.
+  We wait 1 second between requests, as MusicBrainz asks.
+- **Answer:** the JSON is read with `serde` into small structs that keep only the needed fields
+  (`recordings`, `artist-credit`, `releases`, `title`, `date`).
+- **Filling:** we take the first recording of the answer. The artist comes from its first artist, the album from its first release,
+  the year from the first 4 characters of that release's date. A field is filled only if it was `None`, so the tags of the file are never replaced.
+- **Errors:** if the request fails or the answer can't be read, the music is skipped (with a message on stderr) and the scan goes on.
+
+**Limits :**
+- The year is often wrong : the first release is often a compilation or a reissue, not the original album (e.g. 1996 instead of 1990 for *Man in the Box*).
+- The first recording can be a live version, so the original album is not found (e.g. *Billie Jean*).
+- MusicBrainz answers `503` when too many requests are sent in a short time : those music stay incomplete.
+- Music without a title are skipped.
+
+**Possible improvements :** keep the oldest release date, add the album to the query when it is known, retry after a `503`.
 
 #### Write2* functions :
 
@@ -665,6 +687,6 @@ The duration is written as `HH:MM:SS` (in seconds in M3U, or `-1` if unknown).
 | `write2csv(catalog: &Catalog, output: &Path, hard: bool) -> Result<(), AppError>`|
 | `choose_output(format: Option<ExportFormat>, output: Option<&Path>) -> Result<(PathBuf, ExportFormat),AppError>`|
 | `load(path: &Path) -> Result<Catalog, AppError>`                                    |
-| `scrap(catalog: &Catalog, query: &str) -> Result<(), AppError>`                     |
+| `fill_none_fields(catalog: &mut Catalog)`                     |
 |`add_tags(catalog: &mut Catalog, query: &str, tag: &str) -> Result<(), AppError>`|
 |`remove_tags(catalog: &mut Catalog, query: &str, tag: &str) -> Result<(), AppError>`|
