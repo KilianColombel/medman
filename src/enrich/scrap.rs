@@ -1,26 +1,31 @@
+use ureq::http::response;
+
 use crate::files::catalog::Catalog;
 
 //todo: structs with the same shape as the musicbrainz JSON (derive Deserialize)
 
 pub fn fill_none_fields(catalog: &mut Catalog) {
     for m in catalog.music.iter_mut() {
-        //if artist and album and year are all Some(..)
         if m.artist.is_some() && m.album.is_some() && m.year.is_some() {
             continue;
         }
         let title= match &m.title {
             Some(t) => t.clone(),
-            None =>continue,//todo : else use the file name without extension,
+            None =>continue,//todo : else use the file name without extension if the title is none,
         };
-        let mut query=format!("recording:\"{}\"",title); 
+        let mut search=format!("recording:\"{}\"",title); 
         if let Some(a) = &m.artist {
-            query = format!("{} AND artist:\"{}\"", query, a);
+            search = format!("{} AND artist:\"{}\"", search, a);
         }
-        //todo: build the url: musicbrainz API address + query + fmt=json
-        //todo: send the request with ureq, with a User-Agent
-        //todo: we wait 1 second because of musicbrainz rule
-            //we wait here, right after the request, so we never skip it with a continue
-        //todo: if the request failed (no network...), continue to the next music
+        let api="https://musicbrainz.org/ws/2/";
+        let url=format!("{}recording",api);
+        let response = ureq::get(url).header("User-Agent","medman/0.1").query("query", &search).query("fmt", "json").call() ;
+        let one_second=std::time::Duration::from_secs(1);
+        std::thread::sleep(one_second);
+        let mut response = match response {
+            Ok(r)=>r,
+            Err(_) =>continue,
+        };
         //todo: get the answer as text (JSON)
         //todo: we turn the text (JSON) into our musicbrainz structs with serde_json::from_str
             //if it fails (the text is not what we expected) we continue to the next music
