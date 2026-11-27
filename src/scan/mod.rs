@@ -28,7 +28,6 @@ fn is_supported(entry: &DirEntry) -> bool {
 /// Returns `Err(AppError)` if the path does not exist.
 /// Entries that can't be read are skipped with a message on stderr
 /// Files are sorted by type: mp3 go to `catalog.music`, png and jpg go to `catalog.images`.
-/// Image dimensions are not read yet.
 pub fn scan(path: &Path) -> Result<Catalog, AppError> {
     let mut catalog: Catalog = Catalog::default();
 

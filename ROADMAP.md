@@ -634,7 +634,7 @@ flowchart LR
 #### Scrap :
 
 `medman scan --path <folder> --scrap` fills the missing music tags (artist, album, year) with data from MusicBrainz.
-Code : `fill_none_fields(catalog: &mut Catalog)` in `src/enrich/scrap.rs`, called by `scan` before the catalog is saved.
+Code : `fill_none_fields(catalog: &mut Catalog)` in `src/enrich/scrap.rs`, called by the `scan` command (`src/app/app.rs`) before the catalog is saved.
 
 - **Which music:** only the music with a title and at least one missing field (artist, album or year).
 - **Request:** one request per music to the MusicBrainz API, with the title (and the artist if known), sent with `ureq`.

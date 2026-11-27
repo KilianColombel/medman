@@ -67,6 +67,34 @@ Bibliothèque 3 : csv
 Bibliothèque 4 : dirs
 - Trouve le dossier de données de l'utilisateur selon le système, pour l'emplacement par défaut de save.
 - https://docs.rs/dirs
+
+Bibliothèque 5 : walkdir
+- Parcourt récursivement le dossier donné à scan.
+- https://docs.rs/walkdir
+
+Bibliothèque 6 : id3
+- Lit les tags ID3 des fichiers MP3 (titre, artiste, album, année).
+- https://docs.rs/id3
+
+Bibliothèque 7 : mp3-duration
+- Calcule la durée d'un fichier MP3.
+- https://docs.rs/mp3-duration
+
+Bibliothèque 8 : image
+- Lit les dimensions (largeur, hauteur) des images PNG et JPG.
+- https://docs.rs/image
+
+Bibliothèque 9 : kamadak-exif
+- Lit la date de prise de vue (DateTimeOriginal) dans les données EXIF des photos.
+- https://docs.rs/kamadak-exif
+
+Bibliothèque 10 : chrono
+- Stocke la date de modification des fichiers (DateTime<Local>).
+- https://docs.rs/chrono
+
+Bibliothèque 11 : ureq
+- Envoie les requêtes HTTP à l'API MusicBrainz pour scrap.
+- https://docs.rs/ureq
 ....
 . Expliquez le rôle de chacun des modules/fichiers du projet et examinez attentivement les exportations (mot-clé `pub`)
 +
@@ -79,9 +107,22 @@ Exporte un catalogue dans différents formats (JSON, Markdown, M3U, CSV) et le r
 - tests.rs : les tests du module, compilés uniquement avec cargo test (#[cfg(test)]).
 
 Module : enrich
-Ajoute ou retire des tags sur les médias d'un catalogue.
+Ajoute ou retire des tags sur les médias d'un catalogue, et complète les tags manquants des musiques depuis le web.
 - tag.rs : add_tags et remove_tags sont pub. matching_paths est privée.
 - tests.rs : les tests du module (#[cfg(test)]).
+- scrap.rs : fill_none_fields est pub. Les structs MusicBrainZ* (forme de la réponse JSON de MusicBrainz) sont privées.
+
+Module : scan
+Analyse récursivement un dossier et construit le catalogue.
+- mod.rs : scan est pub. is_supported est privée.
+- tests.rs : les tests du module (#[cfg(test)]).
+
+Module : files
+Les types de fichiers et le catalogue.
+- media.rs : FileMetadata, le trait Media et duration_to_string sont pub.
+- musicfile.rs : le trait Music, MusicFile et MusicFile::new sont pub. MusicFile implémente Display.
+- imagefile.rs : le trait Image, ImageFile et ImageFile::new sont pub.
+- catalog.rs : Catalog est pub (listes music et images).
 ....
 
 == Structure de données initiale pour les fichiers audio
@@ -160,3 +201,12 @@ J'ai utilisé Claude Pour :
 - Il a mis en forme le coté les description que je lui envoyer pour rendre sa plus propre et sans faute d'orthographe pour la documentation et la ROADMAP(schema et texte).
 - Gestion de git (comment faire des merge sans tout cassé)
 - Explication des different bibliotheque et de comment les utiliser sans me donner de reponse
+
+[Amel Talbi]
+J'ai utilisé Claude pour :
+- me réexpliquer des parties du cours que je n'avais pas comprises.
+- comprendre les erreurs du compilateur (types, ownership, Result/Option) et avoir des explications, en écrivant le code moi-même.
+- comprendre le format JSON de MusicBrainz et comment le lire avec serde, et comment utiliser ureq pour construire l'URL de la requête.
+- trouver plus rapidement les bibliothèques et les fonctions des crates à utiliser (id3, image, kamadak-exif, ureq...).
+- corriger mon anglais dans les messages de commit et dans les commentaires du code.
+- la mise en forme de la ROADMAP et du README.

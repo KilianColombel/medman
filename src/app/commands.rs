@@ -49,7 +49,7 @@ pub enum TagAction {
 /// $ medman write2json 'artist:"Fleetwood Mac"' --output catalog.json
 /// $ medman save --output catalog.json
 /// $ medman tag favorite 'artist:"Fleetwood Mac"'
-/// $ medman scrap 'artist:"Fleetwood Mac"'
+/// $ medman scan --path ./music --scrap
 /// ```
 #[derive(Debug, Subcommand)]
 pub enum Commands {
