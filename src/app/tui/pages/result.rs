@@ -223,7 +223,7 @@ fn video_file_to_row<'v>(file: &'v VideoFile) -> Row<'v> {
     let name = file
         .path()
         .file_name()
-        .unwrap_or_default()
+        .unwrap()
         .to_string_lossy();
     let resolution = dimensions_to_string(file.resolution);
     let duration = duration_to_string(file.duration);

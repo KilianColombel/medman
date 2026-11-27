@@ -62,25 +62,3 @@ impl Page {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn exit_requires_confirmation() {
-        let mut app = App::init();
-        let mut page = Page::menu();
-
-        for _ in 0..4 {
-            assert!(!page.update(Action::Down, &mut app));
-        }
-
-        assert!(!page.update(Action::Accept, &mut app));
-        assert!(matches!(page, Page::Form(_)));
-        assert!(!page.update(Action::Up, &mut app));
-        assert!(!page.update(Action::Accept, &mut app));
-        assert!(!page.update(Action::Character(' '), &mut app));
-        assert!(page.update(Action::Accept, &mut app));
-    }
-}

@@ -14,30 +14,15 @@ pub enum Field<'a> {
 }
 
 impl Field<'_> {
+    pub fn update(&mut self, action: Action) {
+        match self {
+            Self::Text(_, value, _) => update_text(value, action),
+            Self::Format(format) => update_format(format, action),
+            Self::Checkbox(_, checked) => update_checkbox(checked, action),
+        }
+    }
+
     pub fn render(&self, active: bool) -> Paragraph<'_> {
-        let (title, value) = match self {
-            Self::Text(title, value, default) => {
-                let text = if value.is_empty() {
-                    *default
-                } else {
-                    value.as_str()
-                };
-                (*title, Line::raw(text))
-            }
-            Self::Format(format) => {
-                let name = match format {
-                    ExportFormat::Json => "JSON",
-                    ExportFormat::Markdown => "Markdown",
-                    ExportFormat::M3u => "M3U",
-                    ExportFormat::Csv => "CSV",
-                };
-                ("Format", Line::raw(format!("< {name} >")))
-            }
-            Self::Checkbox(title, value) => (
-                *title,
-                Line::raw(if **value { "[x] Yes" } else { "[ ] No" }),
-            ),
-        };
         let border_style = if active {
             Style::new()
         } else {
@@ -46,38 +31,84 @@ impl Field<'_> {
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(border_style)
-            .title(format!(" {title} "));
+            .title(format!(" {} ", self.title()));
 
-        Paragraph::new(value).block(block)
+        Paragraph::new(self.content()).block(block)
     }
 
-    pub fn update(&mut self, action: Action) {
-        use ExportFormat::{Csv, Json, M3u, Markdown};
-        match (self, action) {
-            (Self::Text(_, value, _), Action::Character(c)) => value.push(c),
-            (Self::Text(_, value, _), Action::Backspace) => {
-                value.pop();
-            }
-            (Self::Checkbox(_, value), Action::Left | Action::Right | Action::Character(' ')) => {
-                **value = !**value
-            }
-            (Self::Format(format), Action::Right) => {
-                **format = match **format {
-                    Json => Markdown,
-                    Markdown => M3u,
-                    M3u => Csv,
-                    Csv => Json,
-                }
-            }
-            (Self::Format(format), Action::Left) => {
-                **format = match **format {
-                    Json => Csv,
-                    Csv => M3u,
-                    M3u => Markdown,
-                    Markdown => Json,
-                }
-            }
-            _ => {}
+    fn title(&self) -> &'static str {
+        match self {
+            Self::Text(title, ..) | Self::Checkbox(title, _) => title,
+            Self::Format(_) => "Format",
         }
+    }
+
+    fn content(&self) -> Line<'_> {
+        match self {
+            Self::Text(_, value, default) if value.is_empty() => Line::raw(*default),
+            Self::Text(_, value, _) => Line::raw(value.as_str()),
+            Self::Format(format) => Line::raw(format!("< {} >", format_name(format))),
+            Self::Checkbox(_, checked) => Line::raw(if **checked { "[x] Yes" } else { "[ ] No" }),
+        }
+    }
+}
+
+// --------------- text field -------------------
+
+fn update_text(value: &mut String, action: Action) {
+    match action {
+        Action::Character(c) => value.push(c),
+        Action::Backspace => {
+            value.pop();
+        }
+        _ => {}
+    }
+}
+
+// --------------- checkbox -------------------
+
+fn update_checkbox(checked: &mut bool, action: Action) {
+    if matches!(
+        action,
+        Action::Left | Action::Right | Action::Character(' ')
+    ) {
+        *checked = !*checked;
+    }
+}
+
+// --------------- file format -------------------
+
+fn update_format(format: &mut ExportFormat, action: Action) {
+    match action {
+        Action::Right => *format = next_format(*format),
+        Action::Left => *format = previous_format(*format),
+        _ => {}
+    }
+}
+
+fn format_name(format: &ExportFormat) -> &'static str {
+    match format {
+        ExportFormat::Json => "JSON",
+        ExportFormat::Markdown => "Markdown",
+        ExportFormat::M3u => "M3U",
+        ExportFormat::Csv => "CSV",
+    }
+}
+
+fn next_format(format: ExportFormat) -> ExportFormat {
+    match format {
+        ExportFormat::Json => ExportFormat::Markdown,
+        ExportFormat::Markdown => ExportFormat::M3u,
+        ExportFormat::M3u => ExportFormat::Csv,
+        ExportFormat::Csv => ExportFormat::Json,
+    }
+}
+
+fn previous_format(format: ExportFormat) -> ExportFormat {
+    match format {
+        ExportFormat::Json => ExportFormat::Csv,
+        ExportFormat::Csv => ExportFormat::M3u,
+        ExportFormat::M3u => ExportFormat::Markdown,
+        ExportFormat::Markdown => ExportFormat::Json,
     }
 }
