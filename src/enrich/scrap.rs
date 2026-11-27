@@ -39,7 +39,7 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
         }
         let api="https://musicbrainz.org/ws/2/";
         let url=format!("{}recording",api);
-        let response = ureq::get(url).header("User-Agent","medman/0.1").query("query", &search).query("fmt", "json").call() ;
+        let response = ureq::get(url).header("User-Agent","medman/0.1 ( https://github.com/uvsq-pef2627/pef-medman-group-6 )").query("query", &search).query("fmt", "json").call() ;
         //we have to wait 1 second after sending a query because of musicbrainZ rule
         let one_second=std::time::Duration::from_secs(1);
         std::thread::sleep(one_second);
@@ -51,9 +51,13 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
             Ok(mut r)=>match r.body_mut().read_to_string(){
                                         Ok(s)=>s,
                                         Err(_) => continue,
-                                },
-            Err(_) =>continue,
-        };
+            },
+            Err(e) => {
+                 eprintln!("MusicBrainz request failed for {title}: {e}");
+                    continue;
+            }
+    };
+
         //serde will fill the structures we created automaticlly using the text we got 
         let strmbz:MusicBrainZResponse =match serde_json::from_str(&text_json)   {
             Ok(enfin)=>enfin,
