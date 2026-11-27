@@ -1,348 +1,179 @@
 mod fields;
 
-use std::path::PathBuf;
-
-use clap::ValueEnum;
+use super::super::input::Action;
+use crate::{
+    app::{App, Commands},
+    error::AppError,
+    export::ExportFormat,
+};
+use fields::Field;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Style},
-    widgets::{Block, BorderType, List, ListState, Paragraph, Wrap},
+    widgets::{Block, BorderType, Padding},
 };
+use std::path::Path;
+use std::cmp::min;
 
-use self::fields::{FormElem, FormValue};
-use super::super::input::Action;
-use crate::app::Commands;
-use crate::export::ExportFormat;
-
-// ---------------- form states ---------------------
-
-pub enum FormPage {
-    ScanFormPage(ScanFormPageState),
-    SearchFormPage(SearchFormPageState),
-    ExportFormPage(ExportFormPageState),
-    SaveFormPage(SaveFormPageState),
-    LoadFormPage(LoadFormPageState),
-    TagFormPage(TagFormPageState),
-    ScrapFormPage(ScrapFormPageState),
+#[derive(Clone, Copy)]
+pub enum FormKind {
+    Scan,
+    Search,
+    Save,
+    Load,
+    Exit,
 }
 
-pub struct ScanFormPageState(FormPageState);
-pub struct SearchFormPageState(FormPageState);
-pub struct ExportFormPageState(FormPageState);
-pub struct SaveFormPageState(FormPageState);
-pub struct LoadFormPageState(FormPageState);
-pub struct TagFormPageState(FormPageState);
-pub struct ScrapFormPageState(FormPageState);
+impl FormKind {
+    pub fn options() -> [Self; 5] {
+        [Self::Scan, Self::Search, Self::Save, Self::Load, Self::Exit]
+    }
 
-/// State shared by all seven forms across frames
-struct FormPageState {
-    elems: Vec<FormElem>,
-    active: usize,
-    title: String,
-    error: Option<String>,
-}
-
-impl FormPageState {
-    fn new(title: &str, elems: Vec<FormElem>) -> Self {
-        Self {
-            elems,
-            active: 0,
-            title: title.into(),
-            error: None,
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Scan => "Scan",
+            Self::Search => "Search",
+            Self::Save => "Save",
+            Self::Load => "Load",
+            Self::Exit => "Exit",
         }
     }
 }
 
-/// Load is available from the TUI without being a CLI command
-pub enum FormSubmission {
-    Command(Commands),
-    Load(Option<PathBuf>),
+pub struct FormPage {
+    kind: FormKind,
+    active: usize,
+    path: String,
+    query: String,
+    format: ExportFormat,
+    overwrite: bool,
+    confirm_exit: bool,
+}
+
+pub enum FormOutcome {
+    Results,
+    Stay,
+    Exit,
 }
 
 impl FormPage {
-    pub fn scan() -> Self {
-        Self::ScanFormPage(ScanFormPageState(FormPageState::new(
-            "Scan",
-            vec![FormElem::text(
-                "Directory",
-                ".",
-                "Directory to scan. Defaults to the current directory.",
-            )],
-        )))
+    pub fn new(kind: FormKind) -> Self {
+        Self {
+            kind,
+            active: 0,
+            path: String::new(),
+            query: String::new(),
+            format: ExportFormat::Json,
+            overwrite: false,
+            confirm_exit: false,
+        }
     }
 
-    pub fn search() -> Self {
-        Self::SearchFormPage(SearchFormPageState(FormPageState::new(
-            "Search",
-            vec![query_field("Query to match against the current catalog.")],
-        )))
-    }
-
-    pub fn export() -> Self {
-        Self::ExportFormPage(ExportFormPageState(FormPageState::new(
-            "Write",
-            vec![
-                query_field("Exports the whole catalog until query filtering is available."),
-                format_field(),
-                FormElem::text(
-                    "Output",
-                    "",
-                    "Leave blank to use the format's default filename in the current directory.",
-                ),
-                overwrite_field(),
+    /// Fields borrow the named values used by submit, in their display order.
+    fn fields(&mut self) -> Vec<Field<'_>> {
+        match self.kind {
+            FormKind::Scan => vec![Field::Text("Directory", &mut self.path, ".")],
+            FormKind::Load => vec![Field::Text("Catalog", &mut self.path, "")],
+            FormKind::Search => vec![Field::Text("Query", &mut self.query, "")],
+            FormKind::Save => vec![
+                Field::Format(&mut self.format),
+                Field::Text("Query", &mut self.query, ""),
+                Field::Text("Output", &mut self.path, ""),
+                Field::Checkbox("Overwrite", &mut self.overwrite),
             ],
-        )))
+            FormKind::Exit => vec![Field::Checkbox("Confirm exit", &mut self.confirm_exit)],
+        }
     }
 
-    pub fn save() -> Self {
-        Self::SaveFormPage(SaveFormPageState(FormPageState::new(
-            "Save",
-            vec![
-                query_field("Saves the whole catalog until query filtering is available."),
-                format_field(),
-                FormElem::text(
-                    "Output",
-                    "",
-                    "Leave blank to save in the Medman user data directory.",
-                ),
-                overwrite_field(),
-            ],
-        )))
-    }
-
-    pub fn load() -> Self {
-        Self::LoadFormPage(LoadFormPageState(FormPageState::new(
-            "Load",
-            vec![FormElem::text(
-                "Catalog",
-                "",
-                "JSON catalog to load. Leave blank to open the saved user catalog.",
-            )],
-        )))
-    }
-
-    pub fn tag() -> Self {
-        Self::TagFormPage(TagFormPageState(FormPageState::new(
-            "Tag",
-            vec![
-                query_field("Query to select the media to tag."),
-                FormElem::text("Tag", "", "Tag to add to the matching media."),
-            ],
-        )))
-    }
-
-    pub fn scrap() -> Self {
-        Self::ScrapFormPage(ScrapFormPageState(FormPageState::new(
-            "Scrap",
-            vec![query_field("Query to select the media to enrich.")],
-        )))
-    }
-
-    /// Builds the command using the values of the current form
-    fn accept(&self) -> Result<FormSubmission, &'static str> {
-        use FormValue::{Boolean, Choice, Text};
-
-        let values: Vec<_> = self.state().elems.iter().map(FormElem::accept).collect();
-        let command = match (self, values.as_slice()) {
-            (Self::ScanFormPage(_), [Text(path)]) => Commands::Scan {
-                path: optional_path(path),
-            },
-            (Self::SearchFormPage(_), [Text(query)]) => Commands::Search {
-                query: required_query(query)?,
-            },
-            (
-                Self::ExportFormPage(_),
-                [Text(query), Choice(format), Text(output), Boolean(hard)],
-            ) => export_command(query, export_format(format), optional_path(output), *hard),
-            (Self::SaveFormPage(_), [Text(query), Choice(format), Text(output), Boolean(hard)]) => {
-                Commands::Save {
-                    query: (!query.trim().is_empty()).then(|| (*query).to_owned()),
-                    from: None,
-                    format: Some(export_format(format)),
-                    output: optional_path(output),
-                    hard: *hard,
-                }
-            }
-            (Self::LoadFormPage(_), [Text(path)]) => {
-                return Ok(FormSubmission::Load(optional_path(path)));
-            }
-            (Self::TagFormPage(_), [Text(query), Text(tag)]) => {
-                let query = required_query(query)?;
-                if tag.trim().is_empty() {
-                    return Err("Enter a tag.");
-                }
-                Commands::Tag {
-                    query,
-                    tag: (*tag).to_owned(),
-                }
-            }
-            (Self::ScrapFormPage(_), [Text(query)]) => Commands::Scrap {
-                query: required_query(query)?,
-            },
-            _ => unreachable!("form fields must match the command"),
-        };
-
-        Ok(FormSubmission::Command(command))
-    }
-
-    /// Moves between fields or submits the active form with Enter
-    pub fn update(&mut self, action: Action) -> Option<FormSubmission> {
+    pub fn update(&mut self, action: Action) {
+        let active = self.active;
+        let size = self.fields().len() - 1;
         match action {
-            Action::Up => self.previous(),
-            Action::Down => self.next(),
-            Action::Accept => match self.accept() {
-                Ok(submission) => return Some(submission),
-                Err(error) => self.show_error(error.to_owned()),
-            },
+            Action::Up => self.active = active.saturating_sub(1),
+            Action::Down => self.active = min(size, active + 1),
             Action::Character(_) | Action::Backspace | Action::Left | Action::Right => {
-                let state = self.state_mut();
-                state.error = None;
-                state.elems[state.active].update(action);
+                if let Some(field) = self.fields().get_mut(active) {
+                    field.update(action);
+                }
             }
-            _ => (),
-        }
-
-        None
-    }
-
-    pub fn show_error(&mut self, error: String) {
-        self.state_mut().error = Some(error);
-    }
-
-    /// Draws the field list, the selected field's description and the controls
-    pub fn render(&self, frame: &mut Frame, area: Rect) {
-        let state = self.state();
-        let [fields_area, help_area] = Layout::vertical([
-            Constraint::Min(0),
-            Constraint::Length(2),
-        ])
-        .areas(area);
-
-        let list = List::new(state.elems.iter().map(FormElem::render))
-            .block(
-                Block::bordered()
-                    .border_type(BorderType::Rounded)
-                    .title(format!(" {} ", state.title)),
-            )
-            .highlight_symbol("› ")
-            .highlight_style(Style::new().reversed());
-        let mut list_state = ListState::default().with_selected(Some(state.active));
-        frame.render_stateful_widget(list, fields_area, &mut list_state);
-
-        let help = match state.error.as_deref() {
-            Some(error) => Paragraph::new(error).style(Style::new().fg(Color::Red)),
-            None => Paragraph::new(state.elems[state.active].description()),
-        };
-        frame.render_widget(help.wrap(Wrap { trim: true }), help_area);
-    }
-
-    fn next(&mut self) {
-        let state = self.state_mut();
-        state.active = (state.active + 1).min(state.elems.len() - 1);
-    }
-
-    fn previous(&mut self) {
-        let state = self.state_mut();
-        state.active = state.active.saturating_sub(1);
-    }
-
-    fn state(&self) -> &FormPageState {
-        match self {
-            Self::ScanFormPage(ScanFormPageState(state))
-            | Self::SearchFormPage(SearchFormPageState(state))
-            | Self::ExportFormPage(ExportFormPageState(state))
-            | Self::SaveFormPage(SaveFormPageState(state))
-            | Self::LoadFormPage(LoadFormPageState(state))
-            | Self::TagFormPage(TagFormPageState(state))
-            | Self::ScrapFormPage(ScrapFormPageState(state)) => state,
+            _ => {}
         }
     }
 
-    fn state_mut(&mut self) -> &mut FormPageState {
-        match self {
-            Self::ScanFormPage(ScanFormPageState(state))
-            | Self::SearchFormPage(SearchFormPageState(state))
-            | Self::ExportFormPage(ExportFormPageState(state))
-            | Self::SaveFormPage(SaveFormPageState(state))
-            | Self::LoadFormPage(LoadFormPageState(state))
-            | Self::TagFormPage(TagFormPageState(state))
-            | Self::ScrapFormPage(ScrapFormPageState(state)) => state,
+    pub fn submit(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        match self.kind {
+            FormKind::Scan => self.submit_scan(app),
+            FormKind::Load => self.submit_load(app),
+            FormKind::Search => self.submit_search(app),
+            FormKind::Save => self.submit_save(app),
+            FormKind::Exit => self.submit_exit(app),
         }
     }
-}
 
-// ---------------- shared fields ---------------------
-
-fn query_field(description: &str) -> FormElem {
-    FormElem::text("Query", "", description)
-}
-
-fn format_field() -> FormElem {
-    FormElem::choice(
-        "Format",
-        &["JSON", "Markdown", "M3U", "CSV"],
-        "File format. Use Left or Right to change it.",
-    )
-}
-
-fn overwrite_field() -> FormElem {
-    FormElem::boolean(
-        "Overwrite",
-        "Replace the existing file. Use Left, Right or Space to toggle.",
-    )
-}
-
-fn optional_path(value: &str) -> Option<PathBuf> {
-    (!value.is_empty()).then(|| PathBuf::from(value))
-}
-
-fn required_query(query: &str) -> Result<String, &'static str> {
-    if query.trim().is_empty() {
-        return Err("Enter a search query.");
+    fn path(&self) -> Option<&Path> {
+        if !self.path.is_empty() {
+            Some(Path::new(&self.path))
+        } else {
+            None
+        }
     }
 
-    Ok(query.to_owned())
-}
+    fn submit_scan(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        app.exec(Commands::Scan {
+            path: self.path().map(|x| Path::to_owned(x)),
+            scrap: false,
+        })?;
+        Ok(FormOutcome::Results)
+    }
 
-fn export_format(choice: &str) -> ExportFormat {
-    ExportFormat::from_str(choice, true).expect("form must use a supported export format")
-}
+    fn submit_load(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        app.load_catalog(self.path().map(|x| Path::to_owned(x)))?;
+        Ok(FormOutcome::Results)
+    }
 
-/// Selects the write command and uses its default filename when none was entered
-fn export_command(
-    query: &str,
-    format: ExportFormat,
-    output: Option<PathBuf>,
-    hard: bool,
-) -> Commands {
-    let query = query.to_owned();
-    let from = None;
+    fn submit_search(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        app.exec(Commands::Search {
+            query: self.query.clone(),
+        })?;
+        Ok(FormOutcome::Results)
+    }
 
-    match format {
-        ExportFormat::Json => Commands::Write2Json {
-            query,
-            from,
-            output: output.unwrap_or_else(|| "catalog.json".into()),
-            hard,
-        },
-        ExportFormat::Markdown => Commands::Write2Md {
-            query,
-            from,
-            output: output.unwrap_or_else(|| "output.md".into()),
-            hard,
-        },
-        ExportFormat::M3u => Commands::Write2M3u {
-            query,
-            from,
-            output: output.unwrap_or_else(|| "playlist.m3u".into()),
-            hard,
-        },
-        ExportFormat::Csv => Commands::Write2Csv {
-            query,
-            from,
-            output: output.unwrap_or_else(|| "catalog.csv".into()),
-            hard,
-        },
+    fn submit_save(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        app.exec(Commands::Save {
+            query: (!self.query.trim().is_empty()).then(|| self.query.clone()),
+            from: None,
+            format: Some(self.format),
+            output: self.path().map(|x| Path::to_owned(x)),
+            hard: self.overwrite,
+        })?;
+        Ok(FormOutcome::Results)
+    }
+
+    fn submit_exit(&self, _app: &mut App) -> Result<FormOutcome, AppError> {
+        if self.confirm_exit {
+            Ok(FormOutcome::Exit)
+        } else {
+            Ok(FormOutcome::Stay)
+        }
+    }
+
+    pub fn render(&mut self, frame: &mut Frame, area: Rect) {
+        let block = Block::bordered()
+            .border_type(BorderType::Rounded)
+            .title(format!(" {} ", self.kind.title()))
+            .padding(Padding::horizontal(1));
+        let fields_area = block.inner(area);
+        frame.render_widget(block, area);
+        self.render_fields(frame, fields_area);
+    }
+
+    fn render_fields(&mut self, frame: &mut Frame, area: Rect) {
+        let active = self.active;
+        let fields = self.fields();
+        let areas = Layout::vertical(vec![Constraint::Length(3); fields.len()]).split(area);
+
+        for i in 0..fields.len() {
+            frame.render_widget(fields[i].render(i == active), areas[i]);
+        }
     }
 }

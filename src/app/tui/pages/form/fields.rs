@@ -1,143 +1,83 @@
+use super::Action;
+use crate::export::ExportFormat;
 use ratatui::{
     style::Style,
-    text::{Line, Span},
-    widgets::ListItem,
+    text::Line,
+    widgets::{Block, BorderType, Paragraph},
 };
 
-use super::Action;
-
-pub enum FormElem {
-    TextField {
-        title: String,
-        default: String,
-        description: String,
-        value: String,
-    },
-    EnumChoiceField {
-        title: String,
-        choices: Vec<String>,
-        description: String,
-        selected: usize,
-    },
-    BooleanChoiceField {
-        title: String,
-        description: String,
-        checked: bool,
-    },
+/// Borrows the form value edited by one field.
+pub enum Field<'a> {
+    Text(&'static str, &'a mut String, &'static str),
+    Format(&'a mut ExportFormat),
+    Checkbox(&'static str, &'a mut bool),
 }
 
-pub enum FormValue<'a> {
-    Text(&'a str),
-    Choice(&'a str),
-    Boolean(bool),
-}
+impl Field<'_> {
+    pub fn render(&self, active: bool) -> Paragraph<'_> {
+        let (title, value) = match self {
+            Self::Text(title, value, default) => {
+                let text = if value.is_empty() {
+                    *default
+                } else {
+                    value.as_str()
+                };
+                (*title, Line::raw(text))
+            }
+            Self::Format(format) => {
+                let name = match format {
+                    ExportFormat::Json => "JSON",
+                    ExportFormat::Markdown => "Markdown",
+                    ExportFormat::M3u => "M3U",
+                    ExportFormat::Csv => "CSV",
+                };
+                ("Format", Line::raw(format!("< {name} >")))
+            }
+            Self::Checkbox(title, value) => (
+                *title,
+                Line::raw(if **value { "[x] Yes" } else { "[ ] No" }),
+            ),
+        };
+        let border_style = if active {
+            Style::new()
+        } else {
+            Style::new().dim()
+        };
+        let block = Block::bordered()
+            .border_type(BorderType::Rounded)
+            .border_style(border_style)
+            .title(format!(" {title} "));
 
-impl FormElem {
-    pub fn text(title: &str, default: &str, description: &str) -> Self {
-        Self::TextField {
-            title: title.into(),
-            default: default.into(),
-            description: description.into(),
-            value: String::new(),
-        }
+        Paragraph::new(value).block(block)
     }
 
-    pub fn choice(title: &str, choices: &[&str], description: &str) -> Self {
-        Self::EnumChoiceField {
-            title: title.into(),
-            choices: choices.iter().map(|choice| (*choice).into()).collect(),
-            description: description.into(),
-            selected: 0,
-        }
-    }
-
-    pub fn boolean(title: &str, description: &str) -> Self {
-        Self::BooleanChoiceField {
-            title: title.into(),
-            description: description.into(),
-            checked: false,
-        }
-    }
-
-    /// Reads the value that will be passed to the command on submission
-    pub fn accept(&self) -> FormValue<'_> {
-        match self {
-            Self::TextField { value, default, .. } if value.is_empty() => FormValue::Text(default),
-            Self::TextField { value, .. } => FormValue::Text(value),
-            Self::EnumChoiceField {
-                choices, selected, ..
-            } => FormValue::Choice(&choices[*selected]),
-            Self::BooleanChoiceField { checked, .. } => FormValue::Boolean(*checked),
-        }
-    }
-
-    /// Edits the selected field
     pub fn update(&mut self, action: Action) {
+        use ExportFormat::{Csv, Json, M3u, Markdown};
         match (self, action) {
-            (Self::TextField { value, .. }, Action::Character(character)) => value.push(character),
-            (Self::TextField { value, .. }, Action::Backspace) => {
+            (Self::Text(_, value, _), Action::Character(c)) => value.push(c),
+            (Self::Text(_, value, _), Action::Backspace) => {
                 value.pop();
             }
-            (Self::BooleanChoiceField { checked, .. }, Action::Character(' ')) => {
-                *checked = !*checked;
+            (Self::Checkbox(_, value), Action::Left | Action::Right | Action::Character(' ')) => {
+                **value = !**value
             }
-            (elem, Action::Left) => elem.previous(),
-            (elem, Action::Right) => elem.next(),
-            _ => (),
-        }
-    }
-
-    pub fn description(&self) -> &str {
-        match self {
-            Self::TextField { description, .. }
-            | Self::EnumChoiceField { description, .. }
-            | Self::BooleanChoiceField { description, .. } => description,
-        }
-    }
-
-    /// Builds a field row for the form list
-    pub fn render(&self) -> ListItem<'_> {
-        let title = match self {
-            Self::TextField { title, .. }
-            | Self::EnumChoiceField { title, .. }
-            | Self::BooleanChoiceField { title, .. } => title.as_str(),
-        };
-
-        let value = match self.accept() {
-            FormValue::Text("") => Span::styled("—", Style::new().dim()),
-            FormValue::Text(text) => Span::raw(text),
-            FormValue::Choice(choice) => Span::raw(format!("‹ {choice} ›")),
-            FormValue::Boolean(checked) => Span::raw(if checked { "[x] Yes" } else { "[ ] No" }),
-        };
-
-        ListItem::new(Line::from(vec![
-            Span::styled(title, Style::new().bold()),
-            Span::raw("  "),
-            value,
-        ]))
-    }
-
-    fn next(&mut self) {
-        match self {
-            Self::EnumChoiceField {
-                choices, selected, ..
-            } => {
-                *selected = (*selected + 1) % choices.len();
+            (Self::Format(format), Action::Right) => {
+                **format = match **format {
+                    Json => Markdown,
+                    Markdown => M3u,
+                    M3u => Csv,
+                    Csv => Json,
+                }
             }
-            Self::BooleanChoiceField { checked, .. } => *checked = !*checked,
-            Self::TextField { .. } => (),
-        }
-    }
-
-    fn previous(&mut self) {
-        match self {
-            Self::EnumChoiceField {
-                choices, selected, ..
-            } => {
-                *selected = selected.checked_sub(1).unwrap_or(choices.len() - 1);
+            (Self::Format(format), Action::Left) => {
+                **format = match **format {
+                    Json => Csv,
+                    Csv => M3u,
+                    M3u => Markdown,
+                    Markdown => Json,
+                }
             }
-            Self::BooleanChoiceField { checked, .. } => *checked = !*checked,
-            Self::TextField { .. } => (),
+            _ => {}
         }
     }
 }

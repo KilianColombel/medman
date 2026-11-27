@@ -7,6 +7,7 @@ use super::tui;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
+use crate::search::search;
 use crate::export::{write2json, write2m3u, write2md, write2csv, load, choose_output};
 use crate::enrich::tag::{add_tags, remove_tags};
 
@@ -70,10 +71,13 @@ impl App {
                 self.exec(Commands::Save { query: None, from: None, format: None, output: None, hard: true })?;
 
                 // exec returns Result<Option<&Catalog>, AppError>, that's why we use as_ref()
-                Ok(self.catalog.as_ref())
+                Ok(self.catalog())
             }
             Commands::Search { query } => {
-                Err(AppError::NotImplemented)
+                let catalog = self.catalog().ok_or(AppError::NoCatalog)?;
+                let matches = search(catalog, &query)?;
+                self.catalog = Some(matches);
+                Ok(self.catalog())
             }
             Commands::Write2Json { query, from, output, hard } => {
                 let catalog : Catalog = match from {
@@ -139,8 +143,59 @@ impl App {
     }
 }
 
-/// Temporary search: returns the whole catalog without filtering.
-// TODO: remove when the real search is implemented
-fn search(catalog: &Catalog, _query: &str) -> Result<Catalog, AppError> {
-    Ok(catalog.clone())
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::musicfile::MusicFile;
+    use std::path::Path;
+
+    #[test]
+    fn search_replaces_the_session_catalog_and_save_only_filters_its_output() {
+        let track = |title: &str, artist: &str| {
+            let mut track = MusicFile::new(Path::new(title));
+            track.title = Some(title.into());
+            track.artist = Some(artist.into());
+            track
+        };
+        let mut app = App {
+            catalog: Some(Catalog {
+                music: vec![
+                    track("Dreams", "Fleetwood Mac"),
+                    track("Go Your Own Way", "Fleetwood Mac"),
+                    track("Billie Jean", "Michael Jackson"),
+                ],
+                ..Catalog::default()
+            }),
+        };
+
+        app.exec(Commands::Search {
+            query: "artist:fleetwood".into(),
+        })
+        .unwrap();
+        assert_eq!(app.catalog().unwrap().music.len(), 2);
+        assert!(matches!(
+            app.exec(Commands::Search {
+                query: "artist:".into(),
+            }),
+            Err(AppError::WrongQuery)
+        ));
+        assert_eq!(app.catalog().unwrap().music.len(), 2);
+
+        let output = std::env::temp_dir().join(format!("medman-save-{}.json", std::process::id()));
+        std::fs::File::create_new(&output).unwrap();
+        app.exec(Commands::Save {
+            query: Some("title:dreams".into()),
+            from: None,
+            format: None,
+            output: Some(output.clone()),
+            hard: true,
+        })
+        .unwrap();
+        let saved = load(&output).unwrap();
+        std::fs::remove_file(output).unwrap();
+
+        assert_eq!(saved.music.len(), 1);
+        assert_eq!(saved.music[0].title.as_deref(), Some("Dreams"));
+        assert_eq!(app.catalog().unwrap().music.len(), 2);
+    }
 }

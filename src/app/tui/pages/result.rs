@@ -2,14 +2,14 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::Style,
-    widgets::{Block, Borders, Cell, Paragraph, Row, Table, TableState, Tabs},
+    widgets::{Block, Borders, Cell, Row, Table, TableState, Tabs},
 };
 
 use super::super::input::Action;
 use crate::files::{
     catalog::Catalog,
     imagefile::ImageFile,
-    media::duration_to_string,
+    media::{Media, duration_to_string},
     musicfile::{Music, MusicFile},
     videofile::VideoFile,
 };
@@ -64,7 +64,7 @@ fn render_tabs(frame: &mut Frame, area: Rect, tab: ResultTab) {
 
 // ---------------- result page ---------------------
 
-/// ResultPageState tracks the active tab and each table's selection and scroll 
+/// ResultPageState tracks the active tab and each table's selection and scroll
 /// position across frames using `ResultTab` and Ratatui's `TableState`.
 ///
 /// Between draws, `update` handles navigation. On each draw, Ratatui uses the
@@ -189,8 +189,12 @@ fn image_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
 
 /// Builds an image row from an image file
 fn image_file_to_row<'f>(file: &'f ImageFile) -> Row<'f> {
-    let name = String::from("NA");
-    let dimensions = String::from("NA");
+    let name = file
+        .path()
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy();
+    let dimensions = dimensions_to_string(file.dimensions);
 
     Row::new([Cell::from(name), Cell::from(dimensions)])
 }
@@ -216,13 +220,24 @@ fn video_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
 
 /// Builds a video row from a video file
 fn video_file_to_row<'v>(file: &'v VideoFile) -> Row<'v> {
-    let name = String::from("NA");
-    let resolution = String::from("NA");
-    let duration = String::from("NA");
+    let name = file
+        .path()
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy();
+    let resolution = dimensions_to_string(file.resolution);
+    let duration = duration_to_string(file.duration);
 
     Row::new([
         Cell::from(name),
         Cell::from(resolution),
         Cell::from(duration),
     ])
+}
+
+fn dimensions_to_string(size: Option<(u32, u32)>) -> String {
+    match size {
+        Some((width, height)) => format!("{width}x{height}"),
+        None => "NA".into(),
+    }
 }
