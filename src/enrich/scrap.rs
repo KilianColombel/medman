@@ -40,8 +40,7 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
         let api="https://musicbrainz.org/ws/2/";
         let url=format!("{}recording",api);
         let response = ureq::get(url).header("User-Agent","medman/0.1").query("query", &search).query("fmt", "json").call() ;
-        //we have to wait 1 minute after sending a query because of musicbrainZ rule
-        //so after directly getting the response we sleep for only one second 
+        //we have to wait 1 second after sending a query because of musicbrainZ rule
         let one_second=std::time::Duration::from_secs(1);
         std::thread::sleep(one_second);
         //here after the sleep of 1 second we can start 
@@ -77,10 +76,19 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
                 m.album=Some(first_release.title.clone());
             }
         }   
-       
-        //todo: if year is None and the release has a date, we fill it
-            //the date looks like "2008-11-11" so we keep only the 4 first characters "2008"
-            //then we turn them into a number (i32) because year is an Option<i32>
-            //if it fails we leave it None
+        //same also for year just we have date not year directly 
+        //so we need to get the first 4 caracters if it's possible 
+        //then we fill only if the music m her field year is empty 
+        if m.year.is_none() {
+            if let Some(first_release)= first_recording.releases.first() {
+                if let Some(date)= &first_release.date {
+                   if let Some(year_txt) = date.get(0..4)  {
+                       if let Ok(y) = year_txt.parse::<i32>()  {
+                           m.year=Some(y);
+                       }
+                   }
+                }
+            }
+        }
     }
 }
