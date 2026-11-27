@@ -21,6 +21,7 @@ struct MusicBrainZArtist{
 #[derive(Deserialize)]
 struct MusicBrainZAlbumInfo{
     title:String,
+    //we don't always find a date in the info of releases so just in case we put none
     date:Option<String>,
 }
 pub fn fill_none_fields(catalog: &mut Catalog) {
@@ -54,17 +55,22 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
                                 },
             Err(_) =>continue,
         };
+        //serde will fill the structures we created automaticlly using the text we got 
         let strmbz:MusicBrainZResponse =match serde_json::from_str(&text_json)   {
             Ok(enfin)=>enfin,
             Err(_)=>continue,
         };
-        
-        //todo: we take the first recording of the answer
-            //the answer has a list of recordings because one title can match many songs:
-            //the original, live versions, covers by other artists, or other songs with the same title
-            //musicbrainz sorts them by relevance so the first one is the closest to our query
-            //(that's why adding the artist in the query helps to get the right version)
-            //if the list is empty (no result) we continue to the next music
+        //we get the first recording of the list because it's the closest response for our query musicbrainz found for us 
+        let first_recording = match  strmbz.recordings.first()  {
+            Some(premier_record)=>premier_record,
+            None=>continue,
+        };
+        if m.artist.is_none(){
+            if let Some(first_artist)= first_recording.artist_credit.first(){
+                //we give a copy of the name we should not move it because 
+                m.artist=Some(first_artist.name.clone());
+            }; 
+        }
         //todo: if artist is None and the recording has an artist-credit name, we fill it
             //else we leave it None
         //todo: if album is None and the recording has a release title, we fill it
