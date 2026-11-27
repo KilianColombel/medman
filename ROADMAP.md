@@ -643,16 +643,25 @@ Code : `fill_none_fields(catalog: &mut Catalog)` in `src/enrich/scrap.rs`, calle
   (`recordings`, `artist-credit`, `releases`, `title`, `date`).
 - **Filling:** we take the first recording of the answer. The artist comes from its first artist, the album from its first release,
   the year from the first 4 characters of that release's date. A field is filled only if it was `None`, so the tags of the file are never replaced.
-- **Errors:** if the request fails or the answer can't be read, the music is skipped (with a message on stderr) and the scan goes on.
+- **Errors:** if a request fails, it is sent again, up to 3 tries. If it still fails or the answer can't be read, the music is skipped (with a message on stderr) and the scan goes on.
 
 **Limits :**
-- The year is often wrong : the first release is often a compilation or a reissue, not the original album (e.g. 1996 instead of 1990 for *Man in the Box*).
+- The year is often wrong : the first release is often a compilation or a reissue, not the original album. Test on `media/music` (2026-11-27) :
+
+| Music              | Year found | Real year |
+|--------------------|------------|-----------|
+| BBY WOW            | 2026       | 2026      |
+| Thnks fr th Mmrs   | 2008       | 2007      |
+| Man in the Box     | 1995       | 1990      |
+| Ocean Man          | 2018       | 1997      |
+| Billie Jean        | 2013       | 1982      |
+
+- Sometimes no year is found, because the chosen release has no date (e.g. *To Sirius*, *Falling Snow*).
 - The first recording can be a live version, so the original album is not found (e.g. *Billie Jean*).
-- MusicBrainz answers `503` when too many requests are sent in a short time : those music stay incomplete.
+- MusicBrainz answers `503` when its server is busy. Even with 3 tries, a music can stay incomplete.
 - Music without a title are skipped.
 
-**Possible improvements :** keep the oldest release date, add the album to the query when it is known, retry after a `503`.
-
+**Possible improvements :** keep the oldest release date, add the album to the query when it is known.
 #### Write2* functions :
 
 The `write2*` commands export the media matching a query. The catalog comes from `--from`,
