@@ -8,7 +8,7 @@ use crate::search::matching::matches_music;
 use crate::files::catalog::Catalog;
 use crate::error::AppError;
 
-pub fn search_(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
+pub fn search(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
     // 1. Parse once. If the text is not a valid query, stop here with an error.
     let query = parser::parse(text).map_err(|_| AppError::WrongQuery)?;
 
@@ -61,57 +61,57 @@ mod tests {
 
     #[test]
     fn several_results() {
-        let r = search_(&sample_catalog(), "artist:Queen").unwrap();
+        let r = search(&sample_catalog(), "artist:Queen").unwrap();
         assert_eq!(r.music.len(), 2);
     }
 
     #[test]
     fn single_result() {
-        let r = search_(&sample_catalog(), "title:Bohemian").unwrap();
+        let r = search(&sample_catalog(), "title:Bohemian").unwrap();
         assert_eq!(r.music.len(), 1);
     }
 
     #[test]
     fn no_match_gives_empty_catalog() {
-        let r = search_(&sample_catalog(), "artist:Inconnu").unwrap();
+        let r = search(&sample_catalog(), "artist:Inconnu").unwrap();
         assert!(r.music.is_empty());
     }
 
     #[test]
     fn empty_catalog_gives_empty_result() {
-        let r = search_(&Catalog::default(), "artist:Queen").unwrap();
+        let r = search(&Catalog::default(), "artist:Queen").unwrap();
         assert!(r.music.is_empty());
     }
 
     #[test]
     fn invalid_query_is_wrong_query() {
-        let r = search_(&sample_catalog(), "((( ???");
+        let r = search(&sample_catalog(), "((( ???");
         assert!(matches!(r, Err(AppError::WrongQuery)));
     }
 
     #[test]
     fn not_excludes_matches() {
         // "NOT artist:a" existe dans tes tests de parser
-        let r = search_(&sample_catalog(), "NOT artist:Queen").unwrap();
+        let r = search(&sample_catalog(), "NOT artist:Queen").unwrap();
         assert_eq!(r.music.len(), 1);
     }
 
     #[test]
     fn source_catalog_is_unchanged() {
         let c = sample_catalog();
-        let _ = search_(&c, "artist:Queen").unwrap();
+        let _ = search(&c, "artist:Queen").unwrap();
         assert_eq!(c.music.len(), 3);
     }
 
     #[test]
     fn case_insensitive() {
-        let r = search_(&sample_catalog(), "artist:queen").unwrap();
+        let r = search(&sample_catalog(), "artist:queen").unwrap();
         assert_eq!(r.music.len(), 2); // échoue si normalize ne gère pas la casse
     }
 
     #[test]
     fn accent_insensitive() {
-        let r = search_(&sample_catalog(), "artist:edith").unwrap();
+        let r = search(&sample_catalog(), "artist:edith").unwrap();
         assert_eq!(r.music.len(), 1); // échoue si normalize ne retire pas les accents
     }
 }
