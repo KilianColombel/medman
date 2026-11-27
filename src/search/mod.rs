@@ -144,20 +144,20 @@ mod tests {
     #[test]
     fn duration_filter() {
         // 355 s = 5:55
-        let r = search(&sample_catalog(), "duration:00:05:55").unwrap();
+        let r = search(&sample_catalog(), "duration:05:55").unwrap();
         assert_eq!(r.music.len(), 1);
     }
 
     #[test]
     fn duration_no_match() {
-        let r = search(&sample_catalog(), "duration:00:09:59").unwrap();
+        let r = search(&sample_catalog(), "duration:09:59").unwrap();
         assert!(r.music.is_empty());
     }
 
     #[test]
     fn year_and_duration() {
         // 215 s = 3:35
-        let r = search(&sample_catalog(), "year:1980 AND duration:00:03:35").unwrap();
+        let r = search(&sample_catalog(), "year:1980 AND duration:03:35").unwrap();
         assert_eq!(r.music.len(), 1);
     }
 }

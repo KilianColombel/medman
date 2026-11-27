@@ -1,13 +1,18 @@
 use super::normalize::{normalize, wildcard_match};
 use super::types::{Field, Query, Value};
 use crate::files::musicfile::Music;
+use crate::files::media::duration_to_string;
 // fix :  hh:mm:ss 
+
+// duration_to_string(duration: Option<Duration>) -> String 
+/*
 fn format_duration(total: u64) -> String {
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;
     let seconds = total % 60;
     format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
 }
+    */
 /// Reads the requested field of a song and converts it to text.
 /// Returns `Some(text)` if the song has this tag, `None` otherwise.
 /// The duration is formatted as HH:MM:SS (fixed length) so that
@@ -20,7 +25,9 @@ pub fn tag_value<M: Music>(music: &M, tag:Field ) -> Option<String> {
         // return Some("2020".to_string()) for exemple 
         Field::Year => music.year().map(|y| y.to_string()),
         // as_sec()____convert to seconds 
-        Field::Duration => music.duration().map(|d| format_duration(d.as_secs())),
+        Field::Duration => {
+         music.duration().map(|d| duration_to_string(Some(d)))
+}
          //_ => None,
     }
 }
@@ -86,14 +93,7 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-    // test  format_duration()
-     #[test]
-    fn test_format_duration() {
-        assert_eq!(format_duration(0), "00:00:00");
-        assert_eq!(format_duration(59), "00:00:59");
-        assert_eq!(format_duration(61), "00:01:01");
-        assert_eq!(format_duration(3661), "01:01:01");
-    }
+
 
 // test_matches_music
 
@@ -154,7 +154,7 @@ mod tests {
         assert!(matches_music(&m, &equal(Field::Title, "ETE INDIEN")));
         assert!(!matches_music(&m, &equal(Field::Title, "ete")));
         assert!(matches_music(&m, &equal(Field::Year, "2020")));
-        assert!(matches_music(&m, &equal(Field::Duration, "00:03:05")));
+        assert!(matches_music(&m, &equal(Field::Duration, "03:05")));
 
         // Wildcard (joker)
         assert!(matches_music(&m, &joker(Field::Title, "ETE*")));
@@ -172,8 +172,8 @@ mod tests {
         assert!(matches_music(&m, &range(Field::Year, Some("2020"), Some("2020")))); // inclusive
         assert!(matches_music(&m, &range(Field::Year, Some("2010"), Some("2025"))));
         assert!(!matches_music(&m, &range(Field::Year, Some("2021"), None)));
-        assert!(matches_music(&m, &range(Field::Duration, Some("00:03:00"), Some("00:04:00"))));
-        assert!(!matches_music(&m, &range(Field::Duration, Some("00:04:00"), None)));
+        assert!(matches_music(&m, &range(Field::Duration, Some("03:00"), Some("04:00"))));
+        assert!(!matches_music(&m, &range(Field::Duration, Some("04:00"), None)));
 
         // Missing tag: every Filter is false
         let mut no_album = song("x", "y", "z");
