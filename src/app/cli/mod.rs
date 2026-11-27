@@ -6,7 +6,14 @@ use super::commands::Commands;
 
 /// Runs the command selected by the application and reports its result through the CLI.
 pub fn run(app: &mut App, command: Commands) -> ExitCode {
-    match app.exec(command) {
+    let load_result = if app.catalog().is_none()
+        && matches!(command, Commands::Search { .. } | Commands::Save { from: None, .. })
+    {
+        app.load_catalog(None)
+    } else {
+        Ok(())
+    };
+    match load_result.and_then(|()| app.exec(command)) {
         Ok(result) => {
             display_result(result);
             ExitCode::SUCCESS

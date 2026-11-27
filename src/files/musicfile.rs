@@ -82,6 +82,10 @@ impl MusicFile {
 }
 
 impl Media for MusicFile {
+    fn tags(&self) -> Option<&BTreeSet<String>> {
+        Some(&self.tags)
+    }
+
     fn path(&self) -> &Path {
         &self.metadata.path
     }
@@ -112,7 +116,7 @@ impl Music for MusicFile {
 }
 
 /// Here we choose how a `MusicFile` is shown to the user instead of the Debug output.
-/// We print the file name first, then the title, artist, album and duration on separate lines,
+/// We print the file name first, then the title, artist, album, year and duration on separate lines,
 /// and finally the full path.
 /// If a tag is missing we write "NA", and if there is no title we use the file name instead.
 /// The duration is formatted with `duration_to_string` (mm:ss, or hh:mm:ss from one hour).
@@ -124,7 +128,10 @@ impl fmt::Display for MusicFile {
         let title = self.title().unwrap_or(&filename);
         let artist = self.artist().unwrap_or("NA");
         let album = self.album().unwrap_or("NA");
-
+        let year = match self.year {
+            Some(y) => y.to_string(),
+            None => "NA".to_string(),
+        };
         let duration = duration_to_string(self.duration()); 
             
 
@@ -133,6 +140,7 @@ impl fmt::Display for MusicFile {
         writeln!(f, "\ttitle: {title}")?;
         writeln!(f, "\tartist: {artist}")?;
         writeln!(f, "\talbum: {album}")?;
+        writeln!(f, "\tyear: {year}")?;
         writeln!(f, "\tduration: {duration}")?;
         writeln!(f, "\t{}", path.display())?;
 

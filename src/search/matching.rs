@@ -21,7 +21,7 @@ pub fn tag_value<M: Music>(music: &M, tag:Field ) -> Option<String> {
         Field::Year => music.year().map(|y| y.to_string()),
         // as_sec()____convert to seconds 
         Field::Duration => music.duration().map(|d| format_duration(d.as_secs())),
-         _ => None,
+         //_ => None,
     }
 }
     /*

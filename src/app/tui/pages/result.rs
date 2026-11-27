@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
@@ -8,8 +10,8 @@ use ratatui::{
 use super::super::input::Action;
 use crate::files::{
     catalog::Catalog,
-    imagefile::ImageFile,
-    media::duration_to_string,
+    imagefile::{Image, ImageFile},
+    media::{Media, duration_to_string},
     musicfile::{Music, MusicFile},
     videofile::VideoFile,
 };
@@ -64,7 +66,7 @@ fn render_tabs(frame: &mut Frame, area: Rect, tab: ResultTab) {
 
 // ---------------- result page ---------------------
 
-/// ResultPageState tracks the active tab and each table's selection and scroll 
+/// ResultPageState tracks the active tab and each table's selection and scroll
 /// position across frames using `ResultTab` and Ratatui's `TableState`.
 ///
 /// Between draws, `update` handles navigation. On each draw, Ratatui uses the
@@ -145,12 +147,14 @@ fn music_table<'cat>(catalog: Option<&'cat Catalog>) -> Table<'cat> {
         None => &[],
     };
     let rows = tracks.iter().map(music_file_to_row);
-    let header = Row::new(["artist", "title", "album", "dur"]).bottom_margin(1);
+    let header = Row::new(["artist", "title", "album", "tags", "dur", "year"]).bottom_margin(1);
     let widths = [
+        Constraint::Fill(3),
+        Constraint::Fill(3),
+        Constraint::Fill(3),
+        Constraint::Fill(2),
         Constraint::Fill(1),
         Constraint::Fill(1),
-        Constraint::Fill(1),
-        Constraint::Length(8),
     ];
 
     Table::new(rows, widths).header(header)
@@ -163,12 +167,17 @@ fn music_file_to_row<'m>(track: &'m MusicFile) -> Row<'m> {
     let album = track.album().unwrap_or("NA");
 
     let duration = duration_to_string(track.duration());
+    let year = track
+        .year()
+        .map_or_else(|| String::from("NA"), |year| year.to_string());
 
     Row::new([
         Cell::from(artist),
         Cell::from(title),
         Cell::from(album),
+        Cell::from(tags_to_string(track.tags())),
         Cell::from(duration),
+        Cell::from(year),
     ])
 }
 
@@ -181,18 +190,39 @@ fn image_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
         None => &[],
     };
     let rows = images.iter().map(image_file_to_row);
-    let header = Row::new(["file", "dim"]).bottom_margin(1);
-    let widths = [Constraint::Fill(1), Constraint::Length(8)];
+    let header = Row::new(["file", "modified", "location", "tags", "dim"]).bottom_margin(1);
+    let widths = [
+        Constraint::Fill(2),
+        Constraint::Fill(1),
+        Constraint::Fill(1),
+        Constraint::Fill(1),
+        Constraint::Fill(1),
+    ];
 
     Table::new(rows, widths).header(header)
 }
 
 /// Builds an image row from an image file
 fn image_file_to_row<'f>(file: &'f ImageFile) -> Row<'f> {
-    let name = String::from("NA");
-    let dimensions = String::from("NA");
+    let name = file
+        .path()
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy();
+    let dimensions = dimensions_to_string(file.dimensions());
+    let modified = file
+        .modified_at()
+        .map_or_else(|| String::from("NA"), |date| date.format("%Y-%m-%d").to_string());
+    let location = file.location.as_deref().unwrap_or("NA");
+    let tags = tags_to_string(file.tags());
 
-    Row::new([Cell::from(name), Cell::from(dimensions)])
+    Row::new([
+        Cell::from(name),
+        Cell::from(modified),
+        Cell::from(location),
+        Cell::from(tags),
+        Cell::from(dimensions),
+    ])
 }
 
 // ---------------- videos table ---------------------
@@ -216,13 +246,33 @@ fn video_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
 
 /// Builds a video row from a video file
 fn video_file_to_row<'v>(file: &'v VideoFile) -> Row<'v> {
-    let name = String::from("NA");
-    let resolution = String::from("NA");
-    let duration = String::from("NA");
+    let name = file.path().file_name().unwrap().to_string_lossy();
+    let resolution = dimensions_to_string(file.resolution);
+    let duration = duration_to_string(file.duration);
 
     Row::new([
         Cell::from(name),
         Cell::from(resolution),
         Cell::from(duration),
     ])
+}
+
+fn dimensions_to_string(size: Option<(u32, u32)>) -> String {
+    match size {
+        Some((width, height)) => format!("{width}x{height}"),
+        None => String::from("NA"),
+    }
+}
+
+fn tags_to_string(tags: Option<&BTreeSet<String>>) -> String {
+    let Some(tags) = tags else {
+        return String::from("NA");
+    };
+    if tags.is_empty() {
+        return String::from("NA");
+    }
+    tags.iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("; ")
 }

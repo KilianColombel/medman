@@ -2,18 +2,16 @@ mod form;
 mod menu;
 mod result;
 
-use ratatui::{Frame, layout::Rect};
-
 use super::input::Action;
-use crate::files::catalog::Catalog;
-use form::FormPageState;
+use crate::{app::App, files::catalog::Catalog};
+use form::{FormOutcome, FormPage};
 use menu::MenuPageState;
+use ratatui::{Frame, layout::Rect};
 use result::ResultPageState;
 
-/// The active screen and the state it needs across frames.
 pub enum Page {
     Menu(MenuPageState),
-    Form(FormPageState),
+    Form(FormPage),
     Result(ResultPageState),
 }
 
@@ -22,44 +20,45 @@ impl Page {
         Self::Menu(MenuPageState::new())
     }
 
-    pub fn results() -> Self {
-        Self::Result(ResultPageState::new())
-    }
-
-    /// Goes back to the menu in Form or Result
-    /// Returns true if the application should exit in Menu
-    pub fn back(&mut self) -> bool {
-        match self {
-            Self::Menu(_) => return true,
-            Self::Form(_) => *self = Self::menu(),
-            Self::Result(_) => *self = Self::menu(), 
+    /// Escape exits from the menu and returns to it from any other page.
+    fn back(&mut self) -> bool {
+        if matches!(self, Self::Menu(_)) {
+            return true;
         }
-
+        *self = Self::menu();
         false
     }
 
-    /// Handles navigation for the active page
-    pub fn update(&mut self, action: Action) {
-        match self {
-            Self::Result(state) => state.update(action),
-            Self::Menu(state) => {
-                if let Some(form) = state.update(action) {
-                    *self = Self::Form(form); // Selects the correct form to display if chosen
-                }
-            }
-            Self::Form(state) => {
-                if state.update(action) {
-                    *self = Self::results(); // Displays result from command
-                }
-            }
+    /// Handles an action and returns true when the user asks to exit.
+    pub fn update(&mut self, action: Action, app: &mut App) -> bool {
+        if action == Action::Back {
+            return self.back();
         }
+
+        match self {
+            Self::Menu(menu) => {
+                if let Some(form) = menu.update(action) {
+                    *self = Self::Form(form);
+                }
+            }
+            Self::Form(form) if action == Action::Accept => match form.submit(app) {
+                Ok(FormOutcome::Results) => {
+                    *self = Self::Result(ResultPageState::new());
+                }
+                Ok(FormOutcome::Exit) => return true,
+                Ok(FormOutcome::Stay) | Err(_) => {}
+            },
+            Self::Form(form) => form.update(action),
+            Self::Result(state) => state.update(action),
+        }
+        false
     }
 
     pub fn render(&mut self, frame: &mut Frame, area: Rect, catalog: Option<&Catalog>) {
         match self {
             Self::Result(state) => state.render(frame, area, catalog),
-            Self::Menu(state) => state.render(frame, area),
-            Self::Form(state) => state.render(frame, area),
+            Self::Menu(menu) => menu.render(frame, area),
+            Self::Form(form) => form.render(frame, area),
         }
     }
 }
