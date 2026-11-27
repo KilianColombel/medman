@@ -21,19 +21,18 @@ pub fn search(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
     }
     Ok(result)
 }
-/*
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::files::musicfile::MusicFile;
     use id3::{Tag, TagLike, Version};
     use std::sync::atomic::{AtomicUsize, Ordering};
-
+    use std::time::Duration;
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
     /// Crée un vrai mp3 (copie de sans-tags.mp3) avec les tags donnés,
     /// puis le lit avec MusicFile::new.
-    fn music(title: &str, artist: &str, album: &str) -> MusicFile {
+    fn music(title: &str, artist: &str, album: &str, year: i32, duration: u64) -> MusicFile {
         let dir = std::env::temp_dir().join("medman_search_tests");
         std::fs::create_dir_all(&dir).unwrap();
 
@@ -47,17 +46,23 @@ mod tests {
         tag.set_title(title);
         tag.set_artist(artist);
         tag.set_album(album);
+        tag.set_year(year);
         tag.write_to_path(&path, Version::Id3v24).unwrap();
 
-        MusicFile::new(&path)
+        let mut m = MusicFile::new(&path);
+        m.duration = Some(Duration::from_secs(duration));// durée différente par morceau (adapte nom/type du champ)
+        m
     }
+
     fn sample_catalog() -> Catalog {
         let mut c = Catalog::default();
-        c.music.push(music("Bohemian Rhapsody", "Queen", "A Night at the Opera"));
-        c.music.push(music("Another One Bites the Dust", "Queen", "The Game"));
-        c.music.push(music("La Vie en rose", "Édith Piaf", "La Vie en rose"));
+        c.music.push(music("Bohemian Rhapsody", "Queen", "A Night at the Opera", 1975, 355));
+        c.music.push(music("Another One Bites the Dust", "Queen", "The Game", 1980, 215));
+        c.music.push(music("La Vie en rose", "Édith Piaf", "La Vie en rose", 1947, 185));
         c
     }
+
+
 
     #[test]
     fn several_results() {
@@ -91,7 +96,6 @@ mod tests {
 
     #[test]
     fn not_excludes_matches() {
-        // "NOT artist:a" existe dans tes tests de parser
         let r = search(&sample_catalog(), "NOT artist:Queen").unwrap();
         assert_eq!(r.music.len(), 1);
     }
@@ -106,13 +110,54 @@ mod tests {
     #[test]
     fn case_insensitive() {
         let r = search(&sample_catalog(), "artist:queen").unwrap();
-        assert_eq!(r.music.len(), 2); // échoue si normalize ne gère pas la casse
+        assert_eq!(r.music.len(), 2);
     }
 
     #[test]
     fn accent_insensitive() {
         let r = search(&sample_catalog(), "artist:edith").unwrap();
-        assert_eq!(r.music.len(), 1); // échoue si normalize ne retire pas les accents
+        assert_eq!(r.music.len(), 1);
+    }
+
+    // ---------- year ----------
+
+    #[test]
+    fn year_filter() {
+        let r = search(&sample_catalog(), "year:1975").unwrap();
+        assert_eq!(r.music.len(), 1);
+    }
+
+    #[test]
+    fn year_no_match() {
+        let r = search(&sample_catalog(), "year:2020").unwrap();
+        assert!(r.music.is_empty());
+    }
+
+    #[test]
+    fn year_combined_with_artist() {
+        let r = search(&sample_catalog(), "artist:Queen AND year:1980").unwrap();
+        assert_eq!(r.music.len(), 1);
+    }
+
+    // ---------- duration ----------
+
+    #[test]
+    fn duration_filter() {
+        // 355 s = 5:55
+        let r = search(&sample_catalog(), "duration:00:05:55").unwrap();
+        assert_eq!(r.music.len(), 1);
+    }
+
+    #[test]
+    fn duration_no_match() {
+        let r = search(&sample_catalog(), "duration:00:09:59").unwrap();
+        assert!(r.music.is_empty());
+    }
+
+    #[test]
+    fn year_and_duration() {
+        // 215 s = 3:35
+        let r = search(&sample_catalog(), "year:1980 AND duration:00:03:35").unwrap();
+        assert_eq!(r.music.len(), 1);
     }
 }
-    */
