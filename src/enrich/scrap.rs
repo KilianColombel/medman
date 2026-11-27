@@ -25,6 +25,8 @@ struct MusicBrainZAlbumInfo{
     date:Option<String>,
 }
 pub fn fill_none_fields(catalog: &mut Catalog) {
+    let api="https://musicbrainz.org/ws/2/";
+    let url=format!("{}recording",api);
     for m in catalog.music.iter_mut() {
         if m.artist.is_some() && m.album.is_some() && m.year.is_some() {
             continue;
@@ -37,12 +39,24 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
         if let Some(a) = &m.artist {
             search = format!("{} AND artist:\"{}\"", search, a);
         }
-        let api="https://musicbrainz.org/ws/2/";
-        let url=format!("{}recording",api);
-        let response = ureq::get(url).header("User-Agent","medman/0.1 ( https://github.com/uvsq-pef2627/pef-medman-group-6 )").query("query", &search).query("fmt", "json").call() ;
-        //we have to wait 1 second after sending a query because of musicbrainZ rule
-        let one_second=std::time::Duration::from_secs(1);
-        std::thread::sleep(one_second);
+        let mut tries = 0;
+        let response = loop {
+            tries += 1;
+            let r = ureq::get(&url).header("User-Agent","medman/0.1 ( https://github.com/uvsq-pef2627/pef-medman-group-6 )").query("query", &search).query("fmt", "json").call();
+            //we have to wait between queries because of musicbrainz rule
+            let one_second = std::time::Duration::from_secs(1);
+            std::thread::sleep(one_second);
+            match r {
+                Ok(resp) => break Ok(resp),
+                Err(e) => {
+                    //after 3 tries we give up and keep the error
+                    if tries >= 3 {
+                        break Err(e);
+                    }
+                    //otherwise the loop sends the query again
+                }   
+            }
+        };
         //here after the sleep of 1 second we can start 
         //now json it's the body of the response of musicbrainz turned into a string format for example 
         //{"created":"...","count":3,"recordings":[{"id":"...","title":"Billie Jean",...}]}
