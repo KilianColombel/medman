@@ -124,15 +124,18 @@ impl App {
                 self.catalog = Some(matches);
             }
             Commands::Tag { action, from } => {
-                let mut catalog : Catalog = match from {
-                    Some(path) => load(&path)?,
+                let mut catalog : Catalog = match &from {
+                    Some(path) => load(path)?,
                     None => self.catalog.as_ref().ok_or(AppError::NoCatalog)?.clone(),
                 };
                 match action {
                     TagAction::Add {query, tag} => add_tags(&mut catalog, &query, &tag)?,
                     TagAction::Remove {query, tag} => remove_tags(&mut catalog, &query, &tag)?,
                 }
-                self.catalog = Some(catalog);
+                match &from {
+                    Some(path) => write2json(&catalog, &path, true)?,
+                    None => self.catalog = Some(catalog),
+                }
             }
         }
         Ok(self.catalog())
