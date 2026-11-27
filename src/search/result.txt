@@ -1,0 +1,20 @@
+medman search 'artist:gojira title:"to sirius"' 
+--> Invalid query (correct)
+medman search 'artist:gojira AND title:"to sirius"'
+-->  correct
+medman search 'artist:"karol g"'
+--> correct 
+medman search artist:"Fleetwood Mac"
+-->Invalid query (correct)
+medman search 'title:man' 
+--> correct
+
+medman search 'artist:"a" AND title:e'
+--> correct
+
+  medman search 'artist:"*a*"'
+  _________________________________
+   
+medman search 'artist:gojira OR artist:ween'
+medman search 'artist:gojira title:"billie jean"'   # contradictoire : aucun résultat attendu
+medman search 'NOT artist:gojira'
