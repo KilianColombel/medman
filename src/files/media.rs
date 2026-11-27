@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs::metadata;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -43,6 +44,9 @@ pub trait Media {
     fn path(&self) -> &Path;
     fn size_bytes(&self) -> Option<u64>;
     fn modified_at(&self) -> Option<DateTime<Local>>;
+
+    /// Tags attached to the media, or `None` when tags are unavailable.
+    fn tags(&self) -> Option<&BTreeSet<String>>;
 
     fn extension(&self) -> Option<&std::ffi::OsStr> {
         self.path().extension()

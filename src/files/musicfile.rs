@@ -82,6 +82,10 @@ impl MusicFile {
 }
 
 impl Media for MusicFile {
+    fn tags(&self) -> Option<&BTreeSet<String>> {
+        Some(&self.tags)
+    }
+
     fn path(&self) -> &Path {
         &self.metadata.path
     }

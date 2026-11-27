@@ -58,6 +58,10 @@ impl ImageFile {
 }
 
 impl Media for ImageFile {
+    fn tags(&self) -> Option<&BTreeSet<String>> {
+        Some(&self.tags)
+    }
+
     fn path(&self) -> &Path {
         &self.metadata.path
     }

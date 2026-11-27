@@ -1,6 +1,6 @@
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 use std::time::Duration;
 
 use super::media::{FileMetadata, Media};
@@ -35,5 +35,9 @@ impl Media for VideoFile {
 
     fn modified_at(&self) -> Option<DateTime<Local>> {
         self.metadata.modified_at
+    }
+
+    fn tags(&self) -> Option<&BTreeSet<String>> {
+        None
     }
 }
