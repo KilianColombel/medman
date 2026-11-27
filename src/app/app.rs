@@ -4,6 +4,7 @@ use std::process::ExitCode;
 use super::cli::self;
 use super::commands::{Commands, CliArguments, TagAction};
 use super::tui;
+use crate::enrich::scrap::fill_none_fields;
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::scan::scan;
@@ -48,8 +49,10 @@ impl App {
                     None => PathBuf::from("."),
                 };
                 // we call scan, which returns a Result<Catalog, AppError> for this folder
-                let catalog = scan(&folder)?;
-                if scrap{};
+                let mut catalog = scan(&folder)?;
+                if scrap{
+                    fill_none_fields(&mut catalog);
+                };
                 // we set the catalog field of App to the catalog we got from scan,
                 // so the catalog is moved into the app
                 self.catalog = Some(catalog);
