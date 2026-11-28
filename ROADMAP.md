@@ -423,50 +423,31 @@ Files : `src/scan/mod.rs`, `src/scan/tests.rs`, `src/files/media.rs`, `src/files
 ---
 title: How scan builds the catalog
 config:
-    layout: dagre
+  flowchart:
+    curve: step
 ---
-flowchart TD
+flowchart LR
     start(["scan(path)"])
     abs["canonicalize(path)"]
     err[["Err(AppError)"]]
     walk{{"WalkDir : next entry"}}
-    skip["eprintln! and skip"]
-    ext{"is_supported?<br>which extension?"}
+    ext{"extension ?"}
+    img["ImageFile::new<br>size, dimensions, EXIF date"]
+    mus["MusicFile::new<br>size, ID3 tags, duration"]
+    cat[("Catalog<br>images, music")]
     done(["Ok(catalog)"])
 
-    subgraph image["ImageFile::new in imagefile.rs"]
-        i_meta["FileMetadata::new<br>size + modified date"]
-        i_dim["dimensions with image<br>width and height"]
-        i_exif["taken_at with kamadak-exif<br>DateTimeOriginal"]
-        i_meta --> i_dim --> i_exif
-    end
-
-    subgraph music["MusicFile::new in musicfile.rs"]
-        m_meta["FileMetadata::new<br>size + modified date"]
-        m_tag["ID3 tags with id3<br>title, artist, album, year"]
-        m_dur["duration with<br>mp3-duration"]
-        m_meta --> m_tag --> m_dur
-    end
-
-    catalog[("Catalog<br>music, images")]
-
     start --> abs
-    abs -->|path not found| err
-    abs -->|absolute path| walk
-    walk -->|Err : unreadable| skip --> walk
-    walk -->|Ok entry| ext
-    ext e2@-->|".png / .jpg"| i_meta
-    ext e1@-->|".mp3"| m_meta
-    ext -->|"other, e.g. LICENSE"| walk
-    i_exif e4@-->|catalog.images.push| catalog
-    m_dur e3@-->|catalog.music.push| catalog
-    catalog -.->|next entry| walk
-    walk ==>|no more entries| done
-
-    e1@{ animation: fast }
-    e2@{ animation: fast }
-    e3@{ animation: fast }
-    e4@{ animation: fast }
+    abs -->|not found| err
+    abs --> walk
+    walk -->|entry| ext
+    ext -->|".png / .jpg"| img
+    ext -->|".mp3"| mus
+    ext -->|other| walk
+    img -->|images.push| cat
+    mus -->|music.push| cat
+    cat -.->|next entry| walk
+    walk -->|no more entries| done
 ```
 
 `canonicalize` turns the given path into an absolute one (it also resolves `.`, `..` and symbolic links). So the same file always gets the same path, wherever medman is run from: paths stored in the JSON catalog stay valid, and comparing two paths is a simple `==`. If the path does not exist, it fails right away and `scan` returns `Err(AppError)`.
