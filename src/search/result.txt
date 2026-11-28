@@ -1,20 +1,38 @@
+
 medman search 'artist:gojira title:"to sirius"' 
 --> Invalid query (correct)
+
 medman search 'artist:gojira AND title:"to sirius"'
 -->  correct
+
 medman search 'artist:"karol g"'
---> correct 
+--> correct (2 files mp3)
+
 medman search artist:"Fleetwood Mac"
 -->Invalid query (correct)
+
 medman search 'title:man' 
 --> correct
+
+medman search 'artist:!"ween"' 
+(exactly artist:ween)
+-->correct
 
 medman search 'artist:"a" AND title:e'
 --> correct
 
-  medman search 'artist:"*a*"'
+medman search 'artist:"*a*"'
+--->correct
+
+  medman search 'NOT artist:k* AND artist:m*' --> correct
+
+  medman search 'NOT (artist:k* AND artist:*g) AND (artist:*k* OR artist:k*)'
+  --->correct
   _________________________________
    
-medman search 'artist:gojira OR artist:ween'
-medman search 'artist:gojira title:"billie jean"'   # contradictoire : aucun résultat attendu
-medman search 'NOT artist:gojira'
+medman search 'artist:gojira OR artist:ween' --> correct 
+medman search 'artist:gojira title:"billie jean"'  ---> false (correct result)
+medman search 'NOT artist:gojira' ---> correct 
+medman search 'duration: 00:01 TO 00:18' --> correct
+medman search 'duration: 00:18' --->correct
+medman search 'year: 2026' ---> correct
