@@ -941,19 +941,25 @@ flowchart LR
 
 #### Tag :
 
-`tag` adds or removes a tag on the media of a catalog. Tags are meant to classify media, so that searches can later target a given tag (search support to be confirmed).
+`tag` adds or removes a tag on tracks matched by a query. Tags appear in the results table and are stored in JSON catalogs. Queries currently match music metadata fields.
 
-- **Actions:** `tag add <tag> <query>` adds the tag, `tag remove <tag> <query>` removes it.
+- **Actions:** `tag add <query> <tag>` adds the tag, `tag remove <query> <tag>` removes it.
   Both the tag name and the query are required.
 - **Target:** only the media matching the query are modified.
-- **Catalog used:** the catalog given with `--from`, which is then rewritten with the new tags;
-  otherwise `self.catalog`, which is updated in memory.
+- **CLI:** `medman tag --from <catalog.json> add <query> <tag>` updates that JSON file.
+  Without `--from`, the CLI updates the catalog saved by `scan`.
+- **TUI:** the Tag form adds a tag by default. Select Remove tag to remove it.
+  A JSON path saves the change directly to that file. An empty path updates the session catalog
+  if one is open, or saves the change to the default JSON catalog otherwise.
+  To save that session catalog, use Save with a new JSON path or enable Overwrite to replace an existing catalog.
 - **Duplicates:** a media never holds the same tag twice (tags are stored in a `BTreeSet`).
 
 #### Scrap :
 
 `medman scan --path <folder> --scrap` fills the missing music tags (artist, album, year) with data from MusicBrainz.
-Code : `fill_none_fields(catalog: &mut Catalog)` in `src/enrich/scrap.rs`, called by the `scan` command (`src/app/app.rs`) before the catalog is saved.
+`medman search <query> --scrap` fills those fields on the tracks selected by the query and displays the enriched result.
+Both options are also available through the Scrap checkbox in the Scan and Search forms.
+Both commands call `fill_none_fields(catalog: &mut Catalog)` in `src/enrich/scrap.rs`.
 
 - **Which music:** only the music with a title and at least one missing field (artist, album or year).
 - **Request:** one request per music to the MusicBrainz API, with the title (and the artist if known), sent with `ureq`.
