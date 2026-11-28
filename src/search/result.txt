@@ -1,38 +1,48 @@
+# ═══════════════════════════════════════════
+# 1. SIMPLE FIELD SEARCH
+# ═══════════════════════════════════════════
+medman search 'artist:"karol g"'          # → correct (2 mp3 files)
+medman search 'title:man'                 # → correct
+medman search 'year: 2026'                # → correct
 
-medman search 'artist:gojira title:"to sirius"' 
---> Invalid query (correct)
+# ═══════════════════════════════════════════
+# 2. EXACT VALUE (! operator)
+# ═══════════════════════════════════════════
+medman search 'artist:!"ween"'            # → correct (exactly artist:ween)
 
-medman search 'artist:gojira AND title:"to sirius"'
--->  correct
+# ═══════════════════════════════════════════
+# 3. WILDCARDS (*)
+# ═══════════════════════════════════════════
+medman search 'artist:"*a*"'              # → correct
+medman search 'artist:"a" AND title:e'    # → correct
 
-medman search 'artist:"karol g"'
---> correct (2 files mp3)
+# ═══════════════════════════════════════════
+# 4. ACCENTS AND CASE
+# ═══════════════════════════════════════════
+medman search 'title:"Ocean Mán"'         # → expected: Ocean Man - Ween.mp3
 
-medman search artist:"Fleetwood Mac"
--->Invalid query (correct)
+# ═══════════════════════════════════════════
+# 5. LOGICAL OPERATORS (AND / OR / NOT)
+# ═══════════════════════════════════════════
+medman search 'artist:gojira AND title:"to sirius"'   # → correct
+medman search 'artist:gojira OR artist:ween'          # → correct
+medman search 'NOT artist:gojira'                     # → correct
+medman search 'NOT artist:k* AND artist:m*'           # → correct
+medman search 'artist:gojira AND title:"billie jean"' # → no result (correct)
 
-medman search 'title:man' 
---> correct
+# ═══════════════════════════════════════════
+# 6. PARENTHESES AND PRECEDENCE
+# ═══════════════════════════════════════════
+medman search 'NOT (artist:k* AND artist:*g) AND (artist:*k* OR artist:k*)'   # → correct
 
-medman search 'artist:!"ween"' 
-(exactly artist:ween)
--->correct
+# ═══════════════════════════════════════════
+# 7. DURATION AND YEAR
+# ═══════════════════════════════════════════
+medman search 'duration: 00:01 TO 00:18'  # → correct (range)
+medman search 'duration: 00:18'           # → correct (exact value)
 
-medman search 'artist:"a" AND title:e'
---> correct
-
-medman search 'artist:"*a*"'
---->correct
-
-  medman search 'NOT artist:k* AND artist:m*' --> correct
-
-  medman search 'NOT (artist:k* AND artist:*g) AND (artist:*k* OR artist:k*)'
-  --->correct
-  _________________________________
-   
-medman search 'artist:gojira OR artist:ween' --> correct 
-medman search 'artist:gojira title:"billie jean"'  ---> false (correct result)
-medman search 'NOT artist:gojira' ---> correct 
-medman search 'duration: 00:01 TO 00:18' --> correct
-medman search 'duration: 00:18' --->correct
-medman search 'year: 2026' ---> correct
+# ═══════════════════════════════════════════
+# 8. INVALID QUERIES (must print "Invalid query")
+# ═══════════════════════════════════════════
+medman search 'artist:gojira title:"to sirius"'   # → Invalid query (correct): missing operator
+medman search artist:"Fleetwood Mac"              # → Invalid query (correct): the shell strips the quotes
