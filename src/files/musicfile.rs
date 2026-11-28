@@ -116,7 +116,7 @@ impl Music for MusicFile {
 }
 
 /// Here we choose how a `MusicFile` is shown to the user instead of the Debug output.
-/// We print the file name first, then the title, artist, album, year and duration on separate lines,
+/// We print the file name first, then the metadata and tags on separate lines,
 /// and finally the full path.
 /// If a tag is missing we write "NA", and if there is no title we use the file name instead.
 /// The duration is formatted with `duration_to_string` (mm:ss, or hh:mm:ss from one hour).
@@ -132,7 +132,7 @@ impl fmt::Display for MusicFile {
             Some(y) => y.to_string(),
             None => "NA".to_string(),
         };
-        let duration = duration_to_string(self.duration()); 
+        let duration = duration_to_string(self.duration());
             
 
         writeln!(f, "{}", filename)?;
@@ -142,6 +142,10 @@ impl fmt::Display for MusicFile {
         writeln!(f, "\talbum: {album}")?;
         writeln!(f, "\tyear: {year}")?;
         writeln!(f, "\tduration: {duration}")?;
+        if !self.tags.is_empty() {
+            let tags = self.tags.iter().map(String::as_str).collect::<Vec<_>>().join("; ");
+            writeln!(f, "\ttags: {tags}")?;
+        }
         writeln!(f, "\t{}", path.display())?;
 
         Ok(())

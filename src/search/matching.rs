@@ -4,15 +4,7 @@ use crate::files::musicfile::Music;
 use crate::files::media::duration_to_string;
 // fix :  hh:mm:ss 
 
-// duration_to_string(duration: Option<Duration>) -> String 
-/*
-fn format_duration(total: u64) -> String {
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
-    format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
-}
-    */
+// use --> duration_to_string(duration: Option<Duration>) -> String 
 /// Reads the requested field of a song and converts it to text.
 /// Returns `Some(text)` if the song has this tag, `None` otherwise.
 /// The duration is formatted as HH:MM:SS (fixed length) so that
@@ -25,9 +17,19 @@ pub fn tag_value<M: Music>(music: &M, tag:Field ) -> Option<String> {
         // return Some("2020".to_string()) for exemple 
         Field::Year => music.year().map(|y| y.to_string()),
         // as_sec()____convert to seconds 
+          /*
         Field::Duration => {
-         music.duration().map(|d| duration_to_string(Some(d)))
-}
+          music.duration().map(|d| duration_to_string(Some(d)))
+         }*/
+         Field::Duration => {
+         music.duration().map(|d| {
+         println!("Durée brute : {:?}", d);
+         println!("Secondes : {}", d.as_secs());
+         println!("Millisecondes : {}", d.as_millis());
+
+         duration_to_string(Some(d))
+         })
+        }
          //_ => None,
     }
 }
@@ -92,11 +94,6 @@ mod tests {
     use crate::files::musicfile::MusicFile;
     use std::path::Path;
     use std::time::Duration;
-
-
-
-// test_matches_music
-
     /// In-memory MusicFile (year 2020, duration 00:03:05).
     /// The file does not exist, so `MusicFile::new` gives all `None`,
     /// then we fill in the fields we need.
@@ -109,6 +106,16 @@ mod tests {
         m.duration = Some(Duration::from_secs(185));
         m
     }
+    #[test]
+     fn test_tag_value_duration() {
+       let m = song("Test", "Artist", "Album");
+
+       let result = tag_value(&m, Field::Duration);
+
+      println!("Résultat tag_value : {:?}", result);
+
+      assert_eq!(result, Some("03:05".to_string()));
+      }
 
     /// Builds a leaf of the query tree.
     fn filter(field: Field, value: Value) -> Query {
@@ -137,7 +144,8 @@ mod tests {
         Box::new(q)
     }
     // ---------- Test 1: every kind of Filter ----------
-
+        
+      // test_matches_music
     #[test]
     fn matches_music_all_filters() {
         let m = song("Été Indien", "Joe Dassin", "Best of");

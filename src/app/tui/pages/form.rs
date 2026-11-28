@@ -2,7 +2,7 @@ mod fields;
 
 use super::super::input::Action;
 use crate::{
-    app::{App, Commands},
+    app::{App, Commands, commands::TagAction},
     error::AppError,
     export::ExportFormat,
 };
@@ -19,20 +19,29 @@ use std::cmp::min;
 pub enum FormKind {
     Scan,
     Search,
+    Tag,
     Save,
     Load,
     Exit,
 }
 
 impl FormKind {
-    pub fn options() -> [Self; 5] {
-        [Self::Scan, Self::Search, Self::Save, Self::Load, Self::Exit]
+    pub fn options() -> [Self; 6] {
+        [
+            Self::Scan,
+            Self::Search,
+            Self::Tag,
+            Self::Save,
+            Self::Load,
+            Self::Exit,
+        ]
     }
 
     pub fn title(self) -> &'static str {
         match self {
             Self::Scan => "Scan",
             Self::Search => "Search",
+            Self::Tag => "Tag",
             Self::Save => "Save",
             Self::Load => "Load",
             Self::Exit => "Exit",
@@ -45,6 +54,9 @@ pub struct FormPage {
     active: usize,
     path: String,
     query: String,
+    scrap: bool,
+    tag: String,
+    remove_tag: bool,
     format: ExportFormat,
     overwrite: bool,
     confirm_exit: bool,
@@ -63,6 +75,9 @@ impl FormPage {
             active: 0,
             path: String::new(),
             query: String::new(),
+            scrap: false,
+            tag: String::new(),
+            remove_tag: false,
             format: ExportFormat::Json,
             overwrite: false,
             confirm_exit: false,
@@ -72,9 +87,25 @@ impl FormPage {
     /// Fields borrow the named values used by submit, in their display order.
     fn fields(&mut self) -> Vec<Field<'_>> {
         match self.kind {
-            FormKind::Scan => vec![Field::Text("Directory", &mut self.path, ".")],
+            FormKind::Scan => vec![
+                Field::Text("Directory", &mut self.path, "."),
+                Field::Checkbox("Scrap", &mut self.scrap),
+            ],
             FormKind::Load => vec![Field::Text("Catalog", &mut self.path, "")],
-            FormKind::Search => vec![Field::Text("Query", &mut self.query, "")],
+            FormKind::Search => vec![
+                Field::Text("Query", &mut self.query, ""),
+                Field::Checkbox("Scrap", &mut self.scrap),
+            ],
+            FormKind::Tag => vec![
+                Field::Text("Query", &mut self.query, ""),
+                Field::Text("Tag", &mut self.tag, ""),
+                Field::Checkbox("Remove tag", &mut self.remove_tag),
+                Field::Text(
+                    "Catalog to update (optional)",
+                    &mut self.path,
+                    "Current or default catalog",
+                ),
+            ],
             FormKind::Save => vec![
                 Field::Format(&mut self.format),
                 Field::Text("Query", &mut self.query, ""),
@@ -105,6 +136,7 @@ impl FormPage {
             FormKind::Scan => self.submit_scan(app),
             FormKind::Load => self.submit_load(app),
             FormKind::Search => self.submit_search(app),
+            FormKind::Tag => self.submit_tag(app),
             FormKind::Save => self.submit_save(app),
             FormKind::Exit => self.submit_exit(app),
         }
@@ -121,7 +153,7 @@ impl FormPage {
     fn submit_scan(&self, app: &mut App) -> Result<FormOutcome, AppError> {
         app.exec(Commands::Scan {
             path: self.path().map(|x| Path::to_owned(x)),
-            scrap: false,
+            scrap: self.scrap,
         })?;
         Ok(FormOutcome::Results)
     }
@@ -132,8 +164,27 @@ impl FormPage {
     }
 
     fn submit_search(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        if app.catalog().is_none() {
+            app.load_catalog(None)?;
+        }
         app.exec(Commands::Search {
             query: self.query.clone(),
+            scrap: self.scrap,
+        })?;
+        Ok(FormOutcome::Results)
+    }
+
+    fn submit_tag(&self, app: &mut App) -> Result<FormOutcome, AppError> {
+        let query = self.query.clone();
+        let tag = self.tag.clone();
+        let action = if self.remove_tag {
+            TagAction::Remove { query, tag }
+        } else {
+            TagAction::Add { query, tag }
+        };
+        app.exec(Commands::Tag {
+            action,
+            from: self.path().map(Path::to_owned),
         })?;
         Ok(FormOutcome::Results)
     }

@@ -12,7 +12,7 @@ v2026-2027
 * TALBI, Amel, NoEtud1, Talbi-Amel
 * OUALI, Anies, NoEtud2, Agnes51
 * VAUTIER, Alban, 22402722, Alban078
-* COLOMBEL, Kilian, NoEtud4, KilianColombel
+* COLOMBEL, Kilian, 22609238, KilianColombel
 --
 
 L'objectif de ce mini-projet est de créer une application en ligne commande pour gérer une collection de fichiers multimédia.
@@ -50,7 +50,7 @@ Le projet initial est géré avec `cargo` et est structuré en plusieurs modules
 
 . Quelles bibliothèques externes sont utilisées dans le projet ? Expliquez en une phrase leur utilité et donnez l'URL de leur documentation
 +
-.Répondre ici
+.Bibliothèques utilisées
 ....
 Bibliothèque 1 : serde
 - Sérialise et désérialise les structures Rust (catalogue, musiques, images) pour les sauvegarder et les recharger.
@@ -95,11 +95,47 @@ Bibliothèque 10 : chrono
 Bibliothèque 11 : ureq
 - Envoie les requêtes HTTP à l'API MusicBrainz pour scrap.
 - https://docs.rs/ureq
+
+Bibliothèque 12 : clap
+- Analyse les arguments et les sous-commandes du terminal
+- https://docs.rs/clap
+
+Bibliothèque 13 : ratatui
+- Construit les widgets et dessine une interface dans le terminal
+- https://docs.rs/ratatui
+
+Bibliothèque 14 : color-eyre
+- Configure les rapports d'erreur de l'interface interactive
+- https://docs.rs/color-eyre
 ....
 . Expliquez le rôle de chacun des modules/fichiers du projet et examinez attentivement les exportations (mot-clé `pub`)
 +
-.Répondre ici
+.Organisation du code
 ....
+Point d'entrée 
+- main.rs lance App::init().run()
+
+Bibliothèque : 
+- lib.rs expose les modules app, error, export, files, scan, search et enrich, tous implémentés dans leurs dossiers respectifs.
+- error.rs expose AppError, qui implémente Error et Display, et enveloppe les erreurs d'entrée-sortie, de JSON et de CSV.
+
+Module : app
+- mod.rs expose les sous-modules cli et tui et exporte App et Commands,
+- app.rs définit App dont les méthodes publiques sont init, run, catalog, load_catalog et exec.
+- commands.rs définit Commands et sa méthode publique name. CliArguments et TagAction sont déclarés pub dans ce sous module privé.
+
+Module : cli
+- mod.rs expose run, qui exécute une commande.
+
+Module : tui
+- mod.rs expose run, qui ouvre le terminal et lance l'interface run_loop (privée).
+- input.rs fournit Action et read
+- pages/mod.rs fournit Page et ses méthodes menu, update et render. Ce module interne répartit les actions et le rendu entre les écrans.
+- pages/menu.rs fournit MenuPageState et ses méthodes new, update et render pour gérer le menu et sa sélection.
+- pages/form.rs fournit FormKind (options et title), FormOutcome et FormPage (new, update, submit et render)
+- pages/form/fields.rs fournit Field et ses méthodes update et render. Ce sous-module privé du formulaire construit les widgets à partir des valeurs empruntées.
+- pages/result.rs fournit ResultPageState et ses méthodes new, update et render.
+
 Module : export
 Exporte un catalogue dans différents formats (JSON, Markdown, M3U, CSV) et le recharge depuis un JSON.
 - mod.rs : l'enum ExportFormat (pub) avec write() et extension(). Ré-exporte les fonctions de tools avec pub use, pour qu'on les appelle directement avec export::write2md.
@@ -122,7 +158,8 @@ Les types de fichiers et le catalogue.
 - media.rs : FileMetadata, le trait Media et duration_to_string sont pub.
 - musicfile.rs : le trait Music, MusicFile et MusicFile::new sont pub. MusicFile implémente Display.
 - imagefile.rs : le trait Image, ImageFile et ImageFile::new sont pub.
-- catalog.rs : Catalog est pub (listes music et images).
+- videofile.rs : VideoFile et VideoFile::new sont pub. VideoFile implémente Media.
+- catalog.rs : Catalog est pub et contient les listes music, images et videos.
 ....
 
 == Structure de données initiale pour les fichiers audio
@@ -195,18 +232,38 @@ Pour la généralisation, vous pouvez vous restreindre à un sous-ensemble des f
 
 == Usage de l'IA
 
-[Alban Vautier]
+[sidebar]
+--
+Kilian Colombel :
+
+- Questions par rapport à la pertinence des mes choix d'implémentation et d'architecture.
+- Mieux comprendre le principe de fonctionnement de Ratatui, notamment la séparation entre update, render et l’état des widgets en plus de la documentation officielle et de vidéos youtube sur la bibliothèque.
+- Aide pour la syntaxe mermaid des schémas de ROADMAP.md
+--
+
+[sidebar]
+--
+Alban Vautier :
+
 J'ai utilisé Claude Pour :
+
 - les fonctions principales de mes partie, il me donnait des indices et des explications quand j'etait perdu ou qu'un bug (comprendre les erreur donner par le compilateur) presistant.
 - Il a mis en forme le coté les description que je lui envoyer pour rendre sa plus propre et sans faute d'orthographe pour la documentation et la ROADMAP(schema et texte).
 - Gestion de git (comment faire des merge sans tout cassé)
 - Explication des different bibliotheque et de comment les utiliser sans me donner de reponse
+--
 
-[Amel Talbi]
-J'ai utilisé Claude pour :
+[sidebar]
+--
+Amel Talbi :
+
+J'ai utilisé Claude Pour :
+
+- les fonctions principales de mes partie, il me donnait des indices et des J'ai utilisé Claude pour :
 - me réexpliquer des parties du cours que je n'avais pas comprises.
 - comprendre les erreurs du compilateur (types, ownership, Result/Option) et avoir des explications, en écrivant le code moi-même.
 - comprendre le format JSON de MusicBrainz et comment le lire avec serde, et comment utiliser ureq pour construire l'URL de la requête.
 - trouver plus rapidement les bibliothèques et les fonctions des crates à utiliser (id3, image, kamadak-exif, ureq...).
 - corriger mon anglais dans les messages de commit et dans les commentaires du code.
 - la mise en forme de la ROADMAP et du README.
+--
