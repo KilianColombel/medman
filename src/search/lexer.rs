@@ -14,8 +14,6 @@ pub enum Token {
     LParen, // (
     RParen, // )
     Bang,   // !
-    // \ ignoer et l'apostophe
-    // title:'Dam That River (2022 Remaster)'
 }
 
 /// Reads a quoted string starting at the opening quote.
