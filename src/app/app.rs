@@ -72,9 +72,12 @@ impl App {
                 // no output, so it goes to the default file (data dir/medman/catalog.json)
                 self.exec(Commands::Save { query: None, from: None, format: None, output: None, hard: false })?;
             }
-            Commands::Search { query } => {
+            Commands::Search { query, scrap } => {
                 let catalog = self.catalog().ok_or(AppError::NoCatalog)?;
-                let matches = search(catalog, &query)?;
+                let mut matches = search(catalog, &query)?;
+                if scrap {
+                    fill_none_fields(&mut matches);
+                }
                 self.catalog = Some(matches);
             }
             Commands::Write2Json { query, from, output, hard } => {
@@ -135,10 +138,10 @@ impl App {
                     TagAction::Add {query, tag} => add_tags(&mut catalog, &query, &tag)?,
                     TagAction::Remove {query, tag} => remove_tags(&mut catalog, &query, &tag)?,
                 }
-                match &from {
-                    Some(path) => write2json(&catalog, &path, true)?,
-                    None => self.catalog = Some(catalog),
+                if let Some(path) = from {
+                    write2json(&catalog, &path, true)?;
                 }
+                self.catalog = Some(catalog);
             }
         }
         Ok(self.catalog())

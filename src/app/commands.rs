@@ -48,8 +48,9 @@ pub enum TagAction {
 /// $ medman write2m3u 'artist:"Fleetwood Mac"' --output playlist.m3u
 /// $ medman write2json 'artist:"Fleetwood Mac"' --output catalog.json
 /// $ medman save --output catalog.json
-/// $ medman tag favorite 'artist:"Fleetwood Mac"'
+/// $ medman tag add 'artist:"Fleetwood Mac"' favorite
 /// $ medman scan --path ./music --scrap
+/// $ medman search 'artist:"Fleetwood Mac"' --scrap
 /// ```
 #[derive(Debug, Subcommand)]
 pub enum Commands {
@@ -74,6 +75,9 @@ pub enum Commands {
     Search {
         /// Search query
         query: String,
+        /// Fill missing metadata on matching tracks using MusicBrainz
+        #[arg(long)]
+        scrap: bool,
     },
 
     /// Export matching media to a Markdown file
@@ -159,7 +163,7 @@ pub enum Commands {
         hard: bool,
     },
 
-    /// Add a tag to matching media
+    /// Add or remove a tag to matching media
     #[command(name = "tag")]
     Tag {
         /// TagAction
