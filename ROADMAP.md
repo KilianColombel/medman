@@ -539,56 +539,88 @@ An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 
 #### Supported syntax
 
-| token       | usage                                                            |
-| ---         | ---                                                              |
-| `title:`    | music title                                                      |
-| `artist:`   | music artist                                                     |
-| `album:`    | music album                                                      |
-| `year:`     | release year (ex: `year:1975`)                                   |
-| `duration:` | file duration, compared as text (ex: `duration:03:05`)           |
-| `AND`       | and                                                              |
-| `OR`        | or                                                               |
-| `NOT`       | negation                                                         |
-| `(` & `)`   | priorities                                                       |
-| `A TO B`    | range, in alphabetical order (ex: `year:2000 TO 2010`)           |
-| `*`         | joker (ex: `artist:Fleet*`)                                      |
-| `!`         | exact string (ex: `title:!"Dreams"`)                             |
-| `"..."`     | a string with spaces                                             |
+| token       | usage                                                  |
+| ---         | ---                                                    |
+| `title:`    | music title                                            |
+| `artist:`   | music artist                                           |
+| `album:`    | music album                                            |
+| `year:`     | release year (ex: `year:1975`)                         |
+| `duration:` | file duration as `mm:ss` (ex: `duration:03:05`)        |
+| `AND`       | and                                                    |
+| `OR`        | or                                                     |
+| `NOT`       | negation                                               |
+| `(` & `)`   | priorities                                             |
+| `A TO B`    | range, alphabetical order (ex: `year:2000 TO 2010`)    |
+| `*`         | joker (ex: `artist:Fleet*`)                            |
+| `!`         | exact string (ex: `title:!"Dreams"`)                   |
+| `"..."`     | a string with spaces                                   |
 
-Without `!` or `*`, `field:text` means "the tag **contains** the text". Search ignores case and accents (`artist:edith` finds `Édith Piaf`). A song that does not have the requested tag never matches a filter; only `NOT` can turn that into a match.
+Without `!` or `*`, `field:text` means "the tag **contains** the text". The search ignores case and accents (`artist:edith` finds `Édith Piaf`). A song that does not have the requested tag never matches a filter; only `NOT` can turn that into a match.
 
-#### Pipeline
-
-`search` works in three steps : the **lexer** cuts the text into tokens, the **parser** builds a tree (`Query`) from the tokens, and **matching** walks this tree for every song of the catalog. The query is parsed only once, then reused for all the songs.
-
+#### How search works
 ```mermaid
 ---
-title: How search works
+title: How search filters the catalog
 config:
     layout: dagre
 ---
 flowchart TD
     start(["search(catalog, text)"])
-    lex["lexer::tokenize<br>text → Vec&lt;Token&gt;"]
-    par["parser::parse<br>Vec&lt;Token&gt; → Query"]
     err[["Err(AppError::WrongQuery)"]]
+    tree[("Query tree")]
     loop{{"next music of the catalog"}}
-    match{"matches_music<br>(music, query)"}
     push["result.music.push(music.clone())"]
     done(["Ok(result)"])
 
-    start --> lex
-    lex -->|Err| err
-    lex -->|Ok tokens| par
-    par -->|Err| err
-    par -->|Ok query| loop
-    loop -->|Some music| match
-    match -->|true| push --> loop
-    match -->|false| loop
+    subgraph LEX["lexer.rs : tokenize"]
+        direction TB
+        l1["Vec of char"]
+        l2["quoted_string<br>read_word"]
+        l3["split_field<br>keyword_or_word"]
+        l4["Vec of Token"]
+        l1 --> l2 --> l3 --> l4
+    end
+
+    subgraph PAR["parser.rs : recursive descent"]
+        direction TB
+        p1["parse_or"]
+        p2["parse_and"]
+        p3["parse_not"]
+        p4["parse_atom"]
+        p5["parse_value<br>Equal, Range, Joker, Contains"]
+        p1 --> p2 --> p3 --> p4 --> p5
+        p4 -.->|open paren| p1
+    end
+
+    subgraph MAT["matching.rs : matches_music"]
+        direction TB
+        m1["tag_value<br>tag as text"]
+        m2["normalize<br>lowercase, no accents"]
+        m3{"Value ?"}
+        m4["Contains, Equal, Range<br>wildcard_match for Joker"]
+        m1 -->|None gives false| m2
+        m2 --> m3 --> m4
+    end
+
+    start --> l1
+    l4 e1@--> p1
+    l1 -->|unclosed quote| err
+    p5 -->|syntax error| err
+    p5 e2@-->|Ok| tree
+    tree e3@--> loop
+    loop e4@-->|Some music| m1
+    m4 -->|true| push
+    push --> loop
+    m4 -->|false| loop
     loop ==>|no more music| done
+
+    e1@{ animation: fast }
+    e2@{ animation: fast }
+    e3@{ animation: fast }
+    e4@{ animation: fast }
 ```
 
-The source catalog is never modified : `search` builds a new `Catalog` with clones of the matching songs.
+The query is parsed only once, then reused for every song. The source catalog is never modified : `search` builds a new `Catalog` with clones of the matching songs.
 
 #### The query types (`types.rs`)
 
@@ -597,6 +629,19 @@ A query is a tree. The leaves are simple conditions (`Filter`), and the other no
 ```mermaid
 classDiagram
     direction LR
+    class Token {
+        <<enum>>
+        Field(Field)
+        Quoted(String)
+        Word(String)
+        And
+        Or
+        Not
+        To
+        LParen
+        RParen
+        Bang
+    }
     class Field {
         <<enum>>
         Title
@@ -619,19 +664,6 @@ classDiagram
         Or(Box~Query~, Box~Query~)
         Not(Box~Query~)
     }
-    class Token {
-        <<enum>>
-        Field(Field)
-        Quoted(String)
-        Word(String)
-        And
-        Or
-        Not
-        To
-        LParen
-        RParen
-        Bang
-    }
     class Parser {
         tokens: Vec~Token~
         pos: usize
@@ -650,7 +682,7 @@ classDiagram
     Parser ..> Value : builds
     Query *-- Field
     Query *-- Value
-    Query o-- Query : And / Or / Not
+    Query o-- Query : Box
 ```
 
 #### The lexer (`lexer.rs`)
@@ -663,26 +695,49 @@ classDiagram
 - `keyword_or_word` : turns `AND`, `OR`, `NOT`, `TO` into their token, anything else into a `Word`.
 
 ```mermaid
+---
+title: How tokenize reads a character
+config:
+    layout: dagre
+---
 flowchart TD
-    c{"current character"}
+    c{{"current character"}}
     lp["LParen"]
     rp["RParen"]
     bang["Bang"]
-    q["quoted_string → Quoted"]
+    q["quoted_string<br>gives Quoted"]
     sp["skip whitespace"]
     rw["read_word"]
     sf{"split_field<br>known field ?"}
-    f["Field + Word (if value not empty)"]
-    kw["keyword_or_word<br>And / Or / Not / To / Word"]
+    f["Field<br>+ Word if the value is not empty"]
+    kw["keyword_or_word<br>And, Or, Not, To or Word"]
+    err[["Err unclosed quote"]]
+    out[("Vec of Token")]
 
-    c -->|"("| lp
-    c -->|")"| rp
-    c -->|"!"| bang
-    c -->|'"'| q
+    c e1@-->|open paren| lp
+    c e2@-->|close paren| rp
+    c e3@-->|exclamation mark| bang
+    c e4@-->|double quote| q
     c -->|space| sp
-    c -->|other| rw --> sf
+    c e5@-->|other| rw
+    q -->|no closing quote| err
+    rw --> sf
     sf -->|Some| f
     sf -->|None| kw
+    lp --> out
+    rp --> out
+    bang --> out
+    q --> out
+    f --> out
+    kw --> out
+    sp -.->|next character| c
+    out -.->|next character| c
+
+    e1@{ animation: fast }
+    e2@{ animation: fast }
+    e3@{ animation: fast }
+    e4@{ animation: fast }
+    e5@{ animation: fast }
 ```
 
 Example : `duration:00:03:00 TO 00:05:00` becomes `Field(Duration)`, `Word("00:03:00")`, `To`, `Word("00:05:00")`.
@@ -700,28 +755,43 @@ value := "!" (WORD | QUOTED)  |  WORD "TO" WORD  |  WORD | QUOTED
 ```
 
 ```mermaid
+---
+title: Priority levels of the parser
+config:
+    layout: dagre
+---
 flowchart TD
-    po["parse_or<br>a OR b OR c → Or(Or(a, b), c)"]
-    pa["parse_and<br>a AND b AND c → And(And(a, b), c)"]
-    pn["parse_not<br>NOT x → Not(x)"]
+    po["parse_or<br>a OR b OR c gives Or(Or(a, b), c)"]
+    pa["parse_and<br>a AND b AND c gives And(And(a, b), c)"]
+    pn["parse_not<br>NOT x gives Not(x)"]
     pat["parse_atom"]
     pv["parse_value"]
+    filt[("Query::Filter")]
+    end1(["parse: no token left ?"])
 
-    po --> pa --> pn
-    pn -->|"NOT : consume and recurse"| pn
-    pn -->|no NOT| pat
-    pat -->|"open paren: consume, then recurse"| po
-    pat -->|Field| pv
+    po e1@--> pa
+    pa e2@--> pn
+    pn -->|NOT: consume and recurse| pn
+    pn e3@-->|no NOT| pat
+    pat -.->|open paren: consume, then recurse| po
+    pat e4@-->|Field| pv
+    pv --> filt
+    po ==>|parse_or done| end1
+
+    e1@{ animation: fast }
+    e2@{ animation: fast }
+    e3@{ animation: fast }
+    e4@{ animation: fast }
 ```
 
 `parse_value` decides the kind of `Value` :
 
-| tokens after the field | result                                         |
-| ---                    | ---                                            |
-| `! word` or `! "text"` | `Value::Equal`                                 |
-| `word TO word`         | `Value::Range { start: Some, end: Some }`      |
-| `word` or `"text"` containing `*` | `Value::Joker`                      |
-| `word` or `"text"`     | `Value::Contains`                              |
+| tokens after the field             | result                                    |
+| ---                                | ---                                       |
+| `! word` or `! "text"`             | `Value::Equal`                            |
+| `word TO word`                     | `Value::Range { start: Some, end: Some }` |
+| `word` or `"text"` containing `*`  | `Value::Joker`                            |
+| `word` or `"text"`                 | `Value::Contains`                         |
 
 The `parse` function calls `parse_or` and then checks that no token is left : this is why `artist:"a" title:"b"` (two filters without operator) or `artist:"a")` are errors.
 
@@ -741,34 +811,50 @@ flowchart TD
 `matches_music` follows the shape of the tree. Only the `Filter` leaves look at the song, the other nodes combine booleans.
 
 ```mermaid
+---
+title: How matches_music walks the tree
+config:
+    layout: dagre
+---
 flowchart TD
-    m{"matches_music<br>(music, query)"}
-    f["Filter"]
+    m{{"matches_music(music, query)"}}
     a["And : left && right"]
     o["Or : left || right"]
     n["Not : !query"]
-    tv["tag_value(music, field)<br>tag as text"]
-    none[["None → false"]]
-    norm["normalize the tag and the query value"]
-    cmp{"Value ?"}
-    c["Contains : tag.contains(x)"]
-    e["Equal : tag == x"]
-    j["Joker : wildcard_match(pattern, tag)"]
-    r["Range : start <= tag <= end"]
+    res(["bool"])
 
-    m --> f --> tv
-    tv -->|None| none
-    tv -->|Some| norm --> cmp
-    cmp --> c
-    cmp --> e
-    cmp --> j
-    cmp --> r
-    m --> a
-    m --> o
-    m --> n
-    a -->|recursive| m
-    o -->|recursive| m
-    n -->|recursive| m
+    subgraph FIL["Filter leaf"]
+        direction TB
+        tv["tag_value<br>tag as text"]
+        none[["None gives false"]]
+        norm["normalize<br>the tag and the query value"]
+        cmp{"Value ?"}
+        c["Contains<br>tag.contains(x)"]
+        e["Equal<br>tag == x"]
+        j["Joker<br>wildcard_match(pattern, tag)"]
+        r["Range<br>start <= tag <= end"]
+        tv -->|None| none
+        tv -->|Some| norm --> cmp
+        cmp --> c
+        cmp --> e
+        cmp --> j
+        cmp --> r
+    end
+
+    m e1@-->|Filter| tv
+    m -->|And| a
+    m -->|Or| o
+    m -->|Not| n
+    a -.->|recursive| m
+    o -.->|recursive| m
+    n -.->|recursive| m
+    c --> res
+    e --> res
+    j --> res
+    r --> res
+    none --> res
+
+    e1@{ animation: fast }
 ```
 
 - `tag_value` reads the requested field of a `Music` and converts it to text. The year uses `to_string`, and the duration uses `duration_to_string` (from `media.rs`), so the text format is the one of the display (`03:05` for 185 seconds).
@@ -778,12 +864,12 @@ flowchart TD
 
 #### Tests
 
-| file           | what is tested                                                                                   |
-| ---            | ---                                                                                              |
+| file           | what is tested                                                                                              |
+| ---            | ---                                                                                                         |
 | `lexer.rs`     | each token alone, spaces, quotes (closed and unclosed), fields, `year`, `duration`, ranges, complex queries |
-| `parser.rs`    | simple filter, missing operator, `NOT` (valid and invalid), parentheses errors, precedence, `year` queries |
-| `normalize.rs` | accents, uppercase, empty text, wildcards (first, last and middle parts, order, no reuse)        |
-| `matching.rs`  | every `Value` kind, missing tag, truth tables of `And` / `Or` / `Not`, mixed trees               |
+| `parser.rs`    | simple filter, missing operator, `NOT` (valid and invalid), parentheses errors, precedence, `year` queries  |
+| `normalize.rs` | accents, uppercase, empty text, wildcards (first, last and middle parts, order, no reuse)                   |
+| `matching.rs`  | every `Value` kind, missing tag, truth tables of `And` / `Or` / `Not`, mixed trees                          |
 | `mod.rs`       | `search` on a real catalog : several / one / no result, invalid query, source catalog unchanged, case and accents, `year`, `duration` |
 
 ## The export module
