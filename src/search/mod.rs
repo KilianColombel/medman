@@ -30,13 +30,13 @@ mod tests {
     use std::time::Duration;
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-    /// Crée un vrai mp3 (copie de sans-tags.mp3) avec les tags donnés,
-    /// puis le lit avec MusicFile::new.
+    /// Creates a real mp3 (a copy of sans-tags.mp3) with the given tags,
+    /// then reads it with MusicFile::new.
     fn music(title: &str, artist: &str, album: &str, year: i32, duration: u64) -> MusicFile {
         let dir = std::env::temp_dir().join("medman_search_tests");
         std::fs::create_dir_all(&dir).unwrap();
 
-        // nom unique : les tests tournent en parallèle
+        // unique name: the tests run in parallel
         let n = COUNTER.fetch_add(1, Ordering::SeqCst);
         let path = dir.join(format!("{}_{}.mp3", std::process::id(), n));
 
@@ -50,7 +50,7 @@ mod tests {
         tag.write_to_path(&path, Version::Id3v24).unwrap();
 
         let mut m = MusicFile::new(&path);
-        m.duration = Some(Duration::from_secs(duration));// durée différente par morceau (adapte nom/type du champ)
+        m.duration = Some(Duration::from_secs(duration)); // a different duration for each song (adapt the field name/type)
         m
     }
 
