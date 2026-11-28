@@ -43,13 +43,15 @@ pub fn write2json(catalog : &Catalog, output : &Path, hard : bool) -> Result<(),
         if output.exists() {
             let mut old_cat = load(output)?;
             for m in &catalog.music {
-                if !old_cat.music.iter().any(|x| x.metadata.path == m.metadata.path) {
-                    old_cat.music.push(m.clone());
+                match old_cat.music.iter().position(|x| x.metadata.path == m.metadata.path) {
+                    Some(i) => old_cat.music[i] = m.clone(),
+                    None => old_cat.music.push(m.clone()),
                 }
             }
             for i in &catalog.images {
-                if !old_cat.images.iter().any(|x| x.metadata.path == i.metadata.path) {
-                    old_cat.images.push(i.clone());
+                match old_cat.images.iter().position(|x| x.metadata.path == i.metadata.path) {
+                    Some(y) => old_cat.images[y] = i.clone(),
+                    None => old_cat.images.push(i.clone()),
                 }
             }
             write2json(&old_cat, output, true)?;
