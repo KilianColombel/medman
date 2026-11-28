@@ -33,7 +33,7 @@ fn execute(app: &mut App, mut command: Commands) -> Result<Option<&Catalog>, App
 }
 
 /// Displays a successful command result in the terminal
-pub fn display_result(result: Option<&Catalog>) {
+fn display_result(result: Option<&Catalog>) {
     match result {
         Some(catalog) => {
             println!("{catalog}");
