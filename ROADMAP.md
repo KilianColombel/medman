@@ -553,7 +553,6 @@ An example of query : `artist:"Fleetwood Mac" AND title:"Dreams"`
 | `A TO B`    | range, alphabetical order (ex: `year:2000 TO 2010`)    |
 | `*`         | joker (ex: `artist:Fleet*`)                            |
 | `!`         | exact string (ex: `title:!"Dreams"`)                   |
-| `"..."`     | a string with spaces                                   |
 
 Without `!` or `*`, `field:text` means "the tag **contains** the text". The search ignores case and accents (`artist:edith` finds `Édith Piaf`). A song that does not have the requested tag never matches a filter; only `NOT` can turn that into a match.
 
