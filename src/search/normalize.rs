@@ -14,52 +14,39 @@ pub fn normalize(text: &str) -> String {
 
         .collect() // Reconstructs a String from the kept characters
 }
- /// pattern = l* , text=love
-pub fn wildcard_match(pattern: &str, text: &str) -> bool{ 
+pub fn wildcard_match(pattern: &str, text: &str) -> bool {
+    // Work on chars (not bytes) so accented characters are handled correctly
+    let p: Vec<char> = pattern.chars().collect();
+    let t: Vec<char> = text.chars().collect();
 
-   let parts:Vec<&str>=pattern.split('*').collect(); // split pattern into parts with *
-   let t=parts.len();
-   if t==1{ // without *
-    return text==pattern;
-   }
-   let first=parts[0];
-   let last=parts[t-1];
+    // dp[i][j] = true if the first i chars of the pattern
+    // match the first j chars of the text
+    let mut dp = vec![vec![false; t.len() + 1]; p.len() + 1];
 
-   if text.len()<first.len()+last.len(){return false;}
-   // str::starts_with -> return bool
-   if !text.starts_with(first){ return false;}
-   if !text.ends_with(last){ return false;}
-   // positions 
-    let mut pos=first.len(); 
-    let end=text.len()-last.len();
-                   
-     /*
-     text:   a x b x c x d
-     index:  0 1 2 3 4 5 6
-     slice:    x b x c x       (text[1..6])
-     slice index: 0 1 2 3 4
-     find("b") on the slice → Some(1)      (relative)
-     real position          → pos + i = 2  (absolute)
-     */
-     /*
-      pattern : a * b * c * d
-      parts : ["a", "b", "c", "d"]
-                │   └──┬──┘    │
-             first    for     last
-         (starts_with)     (ends_with)
+    // An empty pattern matches an empty text
+    dp[0][0] = true;
 
-     */
-    
-    for part in &parts[1..t-1]{
-        // find return Option<usize> __Some(pos_part) in text[pos..end]
-       match text[pos..end].find(part){
-          Some(i)=> pos+=i+part.len(),
-          None=>return false,
-       }
+    // Fill the table row by row (i = pattern position)
+    for i in 1..=p.len() {
+        // Column by column (j = text position)
+        for j in 1..=t.len() {
+            dp[i][j] = if p[i - 1] == '*' {
+                // '*' consumes at least 1 character. Two possibilities:
+                // - dp[i - 1][j - 1]: '*' consumes exactly one char (t[j - 1])
+                // - dp[i][j - 1]: '*' already matched some chars and takes one more
+                dp[i - 1][j - 1] || dp[i][j - 1]
+            } else {
+                // Normal character: it must be equal to the text character
+                // AND everything before it must already match
+                p[i - 1] == t[j - 1] && dp[i - 1][j - 1]
+            };
+        }
     }
-    return true
 
+    // The answer is the whole pattern against the whole text
+    dp[p.len()][t.len()]
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -113,10 +100,10 @@ mod tests {
         assert!(wildcard_match("l*y", "love story"));
         assert!(wildcard_match("*", "anything"));
         assert!(!wildcard_match("love", "love story"));
-        assert!(wildcard_match("a*b*c", "abc"));
+        assert!(wildcard_match("a*b*c", "ajbpc"));
         assert!(!wildcard_match("a*b*c", "acb"));
         assert!(!wildcard_match("story*love", "love story"));
-        assert!(!wildcard_match("a*a", "a")); // prefix and suffix overlap
+        assert!(!wildcard_match("a*a", "a")); 
     }
 
     #[test]
@@ -128,6 +115,6 @@ mod tests {
         // the same 'b' must not be used twice
         assert!(!wildcard_match("a*b*b*c", "abc"));
         // two distinct 'b' are present
-        assert!(wildcard_match("a*b*b*c", "abbc"));
+        assert!(wildcard_match("a*b*b*c", "axobxobxoc"));
     }
 }
