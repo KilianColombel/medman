@@ -21,15 +21,7 @@ pub fn tag_value<M: Music>(music: &M, tag:Field ) -> Option<String> {
         Field::Duration => {
           music.duration().map(|d| duration_to_string(Some(d)))
          }*/
-         Field::Duration => {
-         music.duration().map(|d| {
-         println!("Durée brute : {:?}", d);
-         println!("Secondes : {}", d.as_secs());
-         println!("Millisecondes : {}", d.as_millis());
-
-         duration_to_string(Some(d))
-         })
-        }
+        Field::Duration => music.duration().map(|d| duration_to_string(Some(d))),
          //_ => None,
     }
 }
