@@ -109,8 +109,8 @@ Bibliothèque 14 : color-eyre
 - https://docs.rs/color-eyre
 
 Bibliothèque 15 : unicode-normalization
-* Décompose les caractères accentués (é devient e + accent) pour que la recherche ignore les accents.
-* https://docs.rs/unicode-normalization
+- Décompose les caractères accentués (é devient e + accent) pour que la recherche ignore les accents.
+- https://docs.rs/unicode-normalization
 ....
 . Expliquez le rôle de chacun des modules/fichiers du projet et examinez attentivement les exportations (mot-clé `pub`)
 +
