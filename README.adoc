@@ -107,6 +107,10 @@ Bibliothèque 13 : ratatui
 Bibliothèque 14 : color-eyre
 - Configure les rapports d'erreur de l'interface interactive
 - https://docs.rs/color-eyre
+
+Bibliothèque 15 : unicode-normalization
+* Décompose les caractères accentués (é devient e + accent) pour que la recherche ignore les accents.
+* https://docs.rs/unicode-normalization
 ....
 . Expliquez le rôle de chacun des modules/fichiers du projet et examinez attentivement les exportations (mot-clé `pub`)
 +
@@ -160,6 +164,15 @@ Les types de fichiers et le catalogue.
 - imagefile.rs : le trait Image, ImageFile et ImageFile::new sont pub.
 - videofile.rs : VideoFile et VideoFile::new sont pub. VideoFile implémente Media.
 - catalog.rs : Catalog est pub et contient les listes music, images et videos.
+
+Module : search
+Analyse une requête de recherche et filtre le catalogue.
+- mod.rs : search est pub. Les sous-modules lexer, parser, types, normalize et matching sont déclarés avec pub mod. Elle analyse la requête une seule fois, puis garde les musiques qui correspondent dans un nouveau Catalog (le catalogue d'origine n'est pas modifié). Ses tests sont dans le même fichier (#[cfg(test)]).
+- types.rs : Token, Field, Value et Query sont pub. Query est l'arbre de la requête (Filter, And, Or, Not), et Box permet à Query de se contenir lui-même.
+- lexer.rs : tokenize est pub et transforme le texte en liste de Token. quoted_string, read_word, split_field et keyword_or_word sont privées. Ses tests sont dans le même fichier (#[cfg(test)]).
+- parser.rs : parse est pub et construit l'arbre Query par descente récursive. parse_or et parse_value sont pub. parse_and, parse_not et parse_atom sont privées, comme les méthodes peek et advance du Parser. Ses tests sont dans le même fichier (#[cfg(test)]).
+- matching.rs : matches_music et tag_value sont pub. Les valeurs sont comparées après normalize. Ses tests sont dans le même fichier (#[cfg(test)]).
+- normalize.rs : normalize (minuscules, sans accents) et wildcard_match (joker * par programmation dynamique, au moins un caractère par *) sont pub. Ses tests sont dans le même fichier (#[cfg(test)]).
 ....
 
 == Structure de données initiale pour les fichiers audio
@@ -266,4 +279,18 @@ J'ai utilisé Claude Pour :
 - trouver plus rapidement les bibliothèques et les fonctions des crates à utiliser (id3, image, kamadak-exif, ureq...).
 - corriger mon anglais dans les messages de commit et dans les commentaires du code.
 - la mise en forme de la ROADMAP et du README.
+--
+
+[sidebar]
+--
+Anies Ouali :
+
+J’ai utilisé Claude pour :
+
+- Rechercher des bibliothèques et approfondir ma compréhension de certains concepts complexes de Rust (ownership, Box, programmation dynamique appliquée à `wildcard_match`).
+- Concevoir des cas de test pour la fonctionnalité `search` et générer des fichiers MP3 destinés aux tests.
+- Distinguer entre mp3_duration (bibliothèque Rust intégrée) et ffprobe (outil externe en ligne de commande plus précis).
+- Résoudre les problèmes liés à Git.
+- Rédiger la documentation du projet (README.adoc et ROADMAP.md) et obtenir une aide ponctuelle sur les commentaires du code.
+
 --
