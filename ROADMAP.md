@@ -321,6 +321,7 @@ classDiagram
             Videos
             next() ResultTab
             previous() ResultTab
+            render(frame, area)
         }
         class TableState
     }

@@ -164,9 +164,6 @@ impl FormPage {
     }
 
     fn submit_search(&self, app: &mut App) -> Result<FormOutcome, AppError> {
-        if app.catalog().is_none() {
-            app.load_catalog(None)?;
-        }
         app.exec(Commands::Search {
             query: self.query.clone(),
             scrap: self.scrap,

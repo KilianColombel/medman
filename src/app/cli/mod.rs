@@ -23,7 +23,7 @@ fn execute(app: &mut App, mut command: Commands) -> Result<Option<&Catalog>, App
             let (path, _) = choose_output(None, None)?;
             *from = Some(path);
         }
-        Commands::Search { .. } | Commands::Save { from: None, .. } if app.catalog().is_none() => {
+        Commands::Save { from: None, .. } if app.catalog().is_none() => {
             app.load_catalog(None)?;
         }
         _ => {}

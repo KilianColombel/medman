@@ -47,21 +47,21 @@ impl ResultTab {
             Self::Videos => Self::Music,
         }
     }
-}
 
-/// Draws the tab bar and highlights the active tab
-fn render_tabs(frame: &mut Frame, area: Rect, tab: ResultTab) {
-    let selected = match tab {
-        ResultTab::Music => 0,
-        ResultTab::Images => 1,
-        ResultTab::Videos => 2,
-    };
+    /// Draws the tab bar and highlights this tab.
+    fn render(self, frame: &mut Frame, area: Rect) {
+        let selected = match self {
+            Self::Music => 0,
+            Self::Images => 1,
+            Self::Videos => 2,
+        };
 
-    let tabs = Tabs::new(["Music", "Images", "Videos"])
-        .select(selected)
-        .highlight_style(Style::new().reversed());
+        let tabs = Tabs::new(["Music", "Images", "Videos"])
+            .select(selected)
+            .highlight_style(Style::new().reversed());
 
-    frame.render_widget(tabs, area);
+        frame.render_widget(tabs, area);
+    }
 }
 
 // ---------------- result page ---------------------
@@ -117,7 +117,7 @@ impl ResultPageState {
         ])
         .areas(area);
 
-        render_tabs(frame, tabs_area, self.tab);
+        self.tab.render(frame, tabs_area);
         frame.render_widget(Block::new().borders(Borders::TOP), separator_area);
 
         let table = match self.tab {

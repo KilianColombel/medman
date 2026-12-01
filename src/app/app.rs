@@ -73,6 +73,9 @@ impl App {
                 self.exec(Commands::Save { query: None, from: None, format: None, output: None, hard: false })?;
             }
             Commands::Search { query, scrap } => {
+                if self.catalog.is_none() {
+                    self.load_catalog(None)?;
+                }
                 let catalog = self.catalog().ok_or(AppError::NoCatalog)?;
                 let mut matches = search(catalog, &query)?;
                 if scrap {
