@@ -1,6 +1,6 @@
 use chrono::{DateTime, Local};
-use id3::{Tag, TagLike};
-use mp3_duration;
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::tag::Accessor;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Duration;
@@ -32,22 +32,23 @@ pub struct MusicFile {
 impl MusicFile {
     /// Builds a `MusicFile` from `path`:
     /// - the file metadata (size, modification date) with `FileMetadata::new`,
-    /// - the ID3 tags (title, artist, album, year) with the `id3` crate,
-    /// - the duration with the `mp3_duration` crate.
+    /// - the audio tags (title, artist, album, year) and duration with Lofty.
     /// 
-    /// This function never fails: if the file has no ID3 tag, a tag is missing,
+    /// This function never fails: if the file has no audio tag, a tag is missing,
     /// or the duration can't be read, the matching field is set to `None`.
     pub fn new(path: &Path) -> Self {
-        let tag = Tag::read_from_path(path).ok();
-        let duration = mp3_duration::from_path(path).ok();
+        let audio = lofty::read_from_path(path).ok();
+        let tag = audio.as_ref().and_then(|audio| {
+            audio.primary_tag().or_else(|| audio.first_tag())
+        });
 
         Self {
             metadata: FileMetadata::new(path.to_path_buf()),
-            title:    tag.as_ref().and_then(|t| t.title()) .map(str::to_string),
-            artist:   tag.as_ref().and_then(|t| t.artist()).map(str::to_string),
-            album:    tag.as_ref().and_then(|t| t.album()) .map(str::to_string),
-            year:     tag.as_ref().and_then(|t| t.year()),
-            duration,
+            title:    tag.and_then(|t| t.title()).map(|title| title.into_owned()),
+            artist:   tag.and_then(|t| t.artist()).map(|artist| artist.into_owned()),
+            album:    tag.and_then(|t| t.album()).map(|album| album.into_owned()),
+            year:     tag.and_then(|t| t.date()).map(|date| i32::from(date.year)),
+            duration: audio.as_ref().map(|audio| audio.properties().duration()),
             tags:     Tags::new(),
         }
     }

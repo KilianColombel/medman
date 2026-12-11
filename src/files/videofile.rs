@@ -1,5 +1,4 @@
 use chrono::{DateTime, Local};
-use id3::{Tag, TagLike};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use super::tags::Tags;
