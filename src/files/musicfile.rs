@@ -11,22 +11,22 @@ use super::media::{FileMetadata, Media, duration_to_string};
 /// Common properties of a music file: its tags (title, artist, album, year) and its duration.
 /// Each value is `None` when it is unknown
 pub trait Music: Media {
-    fn title(&self) -> Option<&str>;
-    fn artist(&self) -> Option<&str>;
-    fn album(&self) -> Option<&str>;
-    fn year(&self) -> Option<i32>;
+    fn title(&self)    -> Option<&str>;
+    fn artist(&self)   -> Option<&str>;
+    fn album(&self)    -> Option<&str>;
+    fn year(&self)     -> Option<i32>;
     fn duration(&self) -> Option<Duration>;
 }
 /// A music file found by `scan`, with its file metadata and its tags
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MusicFile {
     pub metadata: FileMetadata,
-    pub title: Option<String>,
-    pub artist: Option<String>,
-    pub album: Option<String>,
-    pub year: Option<i32>,
+    pub title:    Option<String>,
+    pub artist:   Option<String>,
+    pub album:    Option<String>,
+    pub year:     Option<i32>,
     pub duration: Option<Duration>,
-    pub tags: Tags,
+    pub tags:     Tags,
 }
 
 impl MusicFile {

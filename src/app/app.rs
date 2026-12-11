@@ -15,18 +15,30 @@ use crate::enrich::tag::{add_tags, remove_tags};
 /// Holds the catalog for an application session.
 pub struct App {
     catalog: Option<Catalog>,
+    quiet: bool,
 }
 
 impl App {
     /// Method to create the App
     pub fn init() -> Self {
-        Self { catalog: None }
+        Self { catalog: None, quiet: false }
     }
 
     /// Starts the interface selected by the parsed arguments.
     pub fn run(&mut self) -> ExitCode {
-        match CliArguments::new().command {
-            Some(command) => cli::run(self, command),
+        let arguments = CliArguments::new();
+
+        let output = 
+        if arguments.quiet {
+            cli::OutputMode::Quiet
+        } else if arguments.verbose {
+            cli::OutputMode::Verbose
+        } else {
+            cli::OutputMode::Normal
+        };
+
+        match arguments.command {
+            Some(command) => cli::run(self, command, output),
             None => match tui::run(self) {
                 Ok(()) => ExitCode::SUCCESS,
                 _ => ExitCode::FAILURE
@@ -37,6 +49,13 @@ impl App {
     /// Catalog getter for app
     pub fn catalog(&self) -> Option<&Catalog> {
         self.catalog.as_ref()
+    }
+
+    pub fn quiet(&self) -> bool {
+        self.quiet
+    }
+    pub fn set_mode(&mut self, mode: bool) {
+        self.quiet = mode;
     }
 
     /// Loads a JSON catalog for the TUI session
@@ -60,9 +79,9 @@ impl App {
                     None => PathBuf::from("."),
                 };
                 // we call scan, which returns a Result<Catalog, AppError> for this folder
-                let mut catalog = scan(&folder)?;
+                let mut catalog = scan(&folder, self.quiet)?;
                 if scrap{
-                    fill_none_fields(&mut catalog);
+                    fill_none_fields(&mut catalog, self.quiet);
                 };
                 // we set the catalog field of App to the catalog we got from scan,
                 // so the catalog is moved into the app
@@ -79,7 +98,7 @@ impl App {
                 let catalog = self.catalog().ok_or(AppError::NoCatalog)?;
                 let mut matches = search(catalog, &query)?;
                 if scrap {
-                    fill_none_fields(&mut matches);
+                    fill_none_fields(&mut matches, self.quiet);
                 }
                 self.catalog = Some(matches);
             }

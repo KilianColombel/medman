@@ -1,4 +1,5 @@
 use super::imagefile::ImageFile;
+use super::media::Media;
 use super::musicfile::MusicFile;
 use super::videofile::VideoFile;
 use serde::{Serialize, Deserialize};
@@ -13,6 +14,14 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    /// Iterates over borrowed media, in music, image, then video order.
+    /// Exposes their common `Media` properties without copying the files.
+    pub fn iter(&self) -> impl Iterator<Item = &dyn Media> {
+        self.music.iter().map(|file| file as &dyn Media)
+            .chain(self.images.iter().map(|file| file as &dyn Media))
+            .chain(self.videos.iter().map(|file| file as &dyn Media))
+    }
+
     fn is_empty(&self) -> bool {
         self.music.is_empty() && self.images.is_empty() && self.videos.is_empty()
     }

@@ -1,6 +1,6 @@
 use clap::Subcommand;
 use std::path::PathBuf;
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use crate::export::ExportFormat;
 
 #[derive(Debug, Parser)]
@@ -9,13 +9,28 @@ use crate::export::ExportFormat;
     long_about = "Manage a collection of media files"
 )]
 pub struct CliArguments {
+    #[arg(short, long, global = true, conflicts_with = "quiet")]
+    pub verbose: bool,
+
+    #[arg(short, long, global = true, conflicts_with = "verbose")]
+    pub quiet: bool,
+
     #[command(subcommand)]
     pub command: Option<Commands>,
 }
 
 impl CliArguments {
     pub fn new() -> Self {
-        Self::parse()
+        let arguments = Self::parse();
+        if arguments.verbose && arguments.quiet {
+            Self::command()
+                .error(
+                    clap::error::ErrorKind::ArgumentConflict,
+                    "--verbose cannot be used with --quiet",
+                )
+                .exit();
+        }
+        arguments
     }
 }
 

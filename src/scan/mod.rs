@@ -26,9 +26,9 @@ fn is_supported(entry: &DirEntry) -> bool {
 
 /// Walks `path` recursively and builds a `Catalog` with the supported files it finds.
 /// Returns `Err(AppError)` if the path does not exist.
-/// Entries that can't be read are skipped with a message on stderr
+/// Entries that can't be read are skipped with a message on stderr unless quiet is set.
 /// Files are sorted by type: mp3 and flac go to `catalog.music`, png and jpg go to `catalog.images`.
-pub fn scan(path: &Path) -> Result<Catalog, AppError> {
+pub fn scan(path: &Path, quiet: bool) -> Result<Catalog, AppError> {
     let mut catalog: Catalog = Catalog::default();
 
     let path = canonicalize(path)?;
@@ -43,7 +43,7 @@ pub fn scan(path: &Path) -> Result<Catalog, AppError> {
             Ok(entry) => entry,
             //if walker had a problem for example permission was refused we pass to the next element of the iterator
             Err(e) => {
-                eprintln!("skipping this file, it can't be read : {}", e);
+                if !quiet { eprintln!("skipping this file, it can't be read : {}", e); }
                 continue;
             }
         };

@@ -24,7 +24,8 @@ struct MusicBrainZAlbumInfo{
     //we don't always find a date in the info of releases so just in case we put none
     date:Option<String>,
 }
-pub fn fill_none_fields(catalog: &mut Catalog) {
+/// Fills missing metadata; `quiet` suppresses request failure messages.
+pub fn fill_none_fields(catalog: &mut Catalog, quiet: bool) {
     let api="https://musicbrainz.org/ws/2/";
     let url=format!("{}recording",api);
     for m in catalog.music.iter_mut() {
@@ -67,8 +68,8 @@ pub fn fill_none_fields(catalog: &mut Catalog) {
                                         Err(_) => continue,
             },
             Err(e) => {
-                 eprintln!("MusicBrainz request failed for {title}: {e}");
-                    continue;
+                if !quiet { eprintln!("MusicBrainz request failed for {title}: {e}"); }
+                continue;
             }
     };
 
