@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use crate::files::tags::Tags;
 
 use ratatui::{
     Frame,
@@ -264,15 +264,12 @@ fn dimensions_to_string(size: Option<(u32, u32)>) -> String {
     }
 }
 
-fn tags_to_string(tags: Option<&BTreeSet<String>>) -> String {
+fn tags_to_string(tags: Option<&Tags>) -> String {
     let Some(tags) = tags else {
         return String::from("NA");
     };
     if tags.is_empty() {
         return String::from("NA");
     }
-    tags.iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join("; ")
+    tags.to_string()
 }

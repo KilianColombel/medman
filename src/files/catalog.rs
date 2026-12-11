@@ -12,16 +12,29 @@ pub struct Catalog {
     pub videos: Vec<VideoFile>,
 }
 
+impl Catalog {
+    fn is_empty(&self) -> bool {
+        self.music.is_empty() && self.images.is_empty() && self.videos.is_empty()
+    }
+}
 
 impl fmt::Display for Catalog {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
 
-        if self.music.is_empty() {
+        if self.is_empty() {
             return write!(f, "{}", "Empty catalog");
         }
 
         for music_file in self.music.iter() {
             write!(f, "\n{music_file}")?;
+        }
+
+        for image_file in self.images.iter() {
+            write!(f, "\n{image_file}")?;
+        }
+        
+        for video_file in self.videos.iter() {
+            // write!(f, "\n{video_file}")?;
         }
 
         Ok(())

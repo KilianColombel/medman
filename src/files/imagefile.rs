@@ -2,7 +2,8 @@ use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use super::media::{FileMetadata, Media};
-use std::collections::BTreeSet;
+use super::tags::Tags;
+use std::fmt;
 
 /// Common properties of an image file, on top of the `Media` ones:
 /// its dimensions in pixels and the date the photo was taken.
@@ -24,18 +25,18 @@ pub struct ImageFile {
     pub location: Option<String>,
     /// Use to classify an image
     #[serde(default)] // In case we have last version of json file
-    pub tags: BTreeSet<String>,
+    pub tags: Tags,
 }
 
 impl ImageFile {
     pub fn new(path: &Path) -> Self {
         Self {
-            metadata: FileMetadata::new(path.to_path_buf()),
+            metadata:   FileMetadata::new(path.to_path_buf()),
             // we read the width and height with the image crate, .ok() gives None if the file can't be read as an image
             dimensions: image::image_dimensions(path).ok(),
-            taken_at: Self::read_taken_at(path),
-            location: None,
-            tags: BTreeSet::new(),
+            taken_at:   Self::read_taken_at(path),
+            location:   Self::read_location(path),
+            tags:       Tags::new(),
         }
     }
     /// Reads the date and time the photo was taken from its EXIF data.
@@ -55,10 +56,27 @@ impl ImageFile {
         // turn the value into text
         Some(field.display_value().to_string())
     }
+
+    fn read_location(path: &Path) -> Option<String> {
+        let file =       std::fs::File::open(path).ok()?;
+        let mut buffer = std::io::BufReader::new(file);
+        let reader =     exif::Reader::new();
+        let exif =       reader.read_from_container(&mut buffer).ok()?;
+
+        let lat =  exif.get_field(exif::Tag::GPSLatitude,  exif::In::PRIMARY)?;
+        let long = exif.get_field(exif::Tag::GPSLongitude, exif::In::PRIMARY)?;
+
+        // north south east west info verification
+        exif.get_field(exif::Tag::GPSLatitudeRef,  exif::In::PRIMARY)?;
+        exif.get_field(exif::Tag::GPSLongitudeRef, exif::In::PRIMARY)?;
+
+        let output = format!("{}, {}", lat.display_value().with_unit(&exif), long.display_value().with_unit(&exif));
+        Some(output)
+    }
 }
 
 impl Media for ImageFile {
-    fn tags(&self) -> Option<&BTreeSet<String>> {
+    fn tags(&self) -> Option<&Tags> {
         Some(&self.tags)
     }
 
@@ -82,6 +100,23 @@ impl Image for ImageFile {
     //we borrow the taken_at but the texte not the string because we want imagefile to keep it not lose it
     fn taken_at(&self) -> Option<&str> {
         self.taken_at.as_deref()
+    }
+}
+
+impl fmt::Display for ImageFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let path = self.path();
+        let filename = path.file_name().unwrap_or(path.as_os_str());
+        let dimensions = self.dimensions().map(|(width, height)| format!("{width}x{height}")).unwrap_or_else(|| "NA".to_string());
+        let taken_at = self.taken_at().unwrap_or("NA");
+        let location = self.location.as_deref().unwrap_or("NA");
+
+        writeln!(f, "{}", filename.to_string_lossy())?;
+        writeln!(f, "\tdimensions: {dimensions}")?;
+        writeln!(f, "\ttaken_at: {taken_at}")?;
+        writeln!(f, "\tlocation: {location}")?;
+        if !self.tags.is_empty() { writeln!(f, "\ttags: {}", self.tags)?; }
+        writeln!(f, "\t{}", path.display())
     }
 }
 

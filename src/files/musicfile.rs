@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Duration;
 use std::fmt;
-use std::collections::BTreeSet;
+use super::tags::Tags;
 
 use super::media::{FileMetadata, Media, duration_to_string};
 /// Common properties of a music file: its tags (title, artist, album, year) and its duration.
@@ -26,7 +26,7 @@ pub struct MusicFile {
     pub album: Option<String>,
     pub year: Option<i32>,
     pub duration: Option<Duration>,
-    pub tags: BTreeSet<String>,
+    pub tags: Tags,
 }
 
 impl MusicFile {
@@ -38,51 +38,23 @@ impl MusicFile {
     /// This function never fails: if the file has no ID3 tag, a tag is missing,
     /// or the duration can't be read, the matching field is set to `None`.
     pub fn new(path: &Path) -> Self {
-        let tag = match Tag::read_from_path(path) {
-            Ok(t) => Some(t),
-            Err(_) => None,
-        };
-
-        let duree = match mp3_duration::from_path(path) {
-            Ok(d) => Some(d),
-            Err(_) => None,
-        };
+        let tag = Tag::read_from_path(path).ok();
+        let duration = mp3_duration::from_path(path).ok();
 
         Self {
             metadata: FileMetadata::new(path.to_path_buf()),
-            title: match &tag {
-                Some(t) => match t.title() {
-                    Some(st) => Some(st.to_string()),
-                    None => None,
-                },
-                None => None,
-            },
-            artist: match &tag {
-                Some(t) => match t.artist() {
-                    Some(st) => Some(st.to_string()),
-                    None => None,
-                },
-                None => None,
-            },
-            album: match &tag {
-                Some(t) => match t.album() {
-                    Some(st) => Some(st.to_string()),
-                    None => None,
-                },
-                None => None,
-            },
-            year: match &tag {
-                Some(t) => t.year(),
-                None => None,
-            },
-            duration: duree,
-            tags: BTreeSet::new(),
+            title:    tag.as_ref().and_then(|t| t.title()) .map(str::to_string),
+            artist:   tag.as_ref().and_then(|t| t.artist()).map(str::to_string),
+            album:    tag.as_ref().and_then(|t| t.album()) .map(str::to_string),
+            year:     tag.as_ref().and_then(|t| t.year()),
+            duration,
+            tags:     Tags::new(),
         }
     }
 }
 
 impl Media for MusicFile {
-    fn tags(&self) -> Option<&BTreeSet<String>> {
+    fn tags(&self) -> Option<&Tags> {
         Some(&self.tags)
     }
 
@@ -132,20 +104,15 @@ impl fmt::Display for MusicFile {
             Some(y) => y.to_string(),
             None => "NA".to_string(),
         };
-        let duration = duration_to_string(self.duration());
-            
+        let duration = duration_to_string(self.duration());            
 
         writeln!(f, "{}", filename)?;
-
         writeln!(f, "\ttitle: {title}")?;
         writeln!(f, "\tartist: {artist}")?;
         writeln!(f, "\talbum: {album}")?;
         writeln!(f, "\tyear: {year}")?;
         writeln!(f, "\tduration: {duration}")?;
-        if !self.tags.is_empty() {
-            let tags = self.tags.iter().map(String::as_str).collect::<Vec<_>>().join("; ");
-            writeln!(f, "\ttags: {tags}")?;
-        }
+        writeln!(f, "\ttags: {}", self.tags)?;
         writeln!(f, "\t{}", path.display())?;
 
         Ok(())
