@@ -41,14 +41,14 @@ impl FileMetadata {
 
 /// Common properties of a media file.
 pub trait Media {
-    fn path(&self) -> &Path;
-    fn size_bytes(&self) -> Option<u64>;
+    fn title(&self)       -> Option<&str>;
+    fn path(&self)        -> &Path;
+    fn size_bytes(&self)  -> Option<u64>;
     fn modified_at(&self) -> Option<DateTime<Local>>;
+    fn tags(&self)        -> &Tags;
 
-    /// Tags attached to the media, or `None` when tags are unavailable.
-    fn tags(&self) -> Option<&Tags>;
-
-    fn extension(&self) -> Option<&std::ffi::OsStr> {
+    fn extension(&self)   -> Option<&std::ffi::OsStr> 
+    {
         self.path().extension()
     }
 }

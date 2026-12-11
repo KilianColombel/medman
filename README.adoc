@@ -167,11 +167,12 @@ Les types de fichiers et le catalogue.
 
 Module : search
 Analyse une requête de recherche et filtre le catalogue.
-- mod.rs : search est pub. Les sous-modules lexer, parser, types, normalize et matching sont déclarés avec pub mod. Elle analyse la requête une seule fois, puis garde les musiques qui correspondent dans un nouveau Catalog (le catalogue d'origine n'est pas modifié). Ses tests sont dans le même fichier (#[cfg(test)]).
+- mod.rs : search est pub. Les sous-modules lexer, parser, types, normalize et matching sont déclarés avec pub mod. Elle analyse la requête une seule fois, puis garde les médias qui correspondent dans un nouveau Catalog (le catalogue d'origine n'est pas modifié). Ses tests sont dans le même fichier (#[cfg(test)]).
 - types.rs : Token, Field, Value et Query sont pub. Query est l'arbre de la requête (Filter, And, Or, Not), et Box permet à Query de se contenir lui-même.
 - lexer.rs : tokenize est pub et transforme le texte en liste de Token. quoted_string, read_word, split_field et keyword_or_word sont privées. Ses tests sont dans le même fichier (#[cfg(test)]).
 - parser.rs : parse est pub et construit l'arbre Query par descente récursive. parse_or et parse_value sont pub. parse_and, parse_not et parse_atom sont privées, comme les méthodes peek et advance du Parser. Ses tests sont dans le même fichier (#[cfg(test)]).
-- matching.rs : matches_music et tag_value sont pub. Les valeurs sont comparées après normalize. Ses tests sont dans le même fichier (#[cfg(test)]).
+- matching.rs : matches est pub et utilise le trait Searchable. Les valeurs sont comparées après normalize. Ses tests sont dans le même fichier (#[cfg(test)]).
+- searchable.rs : Searchable étend Media et fournit field_value pour les champs supplémentaires. Les images et vidéos utilisent le comportement par défaut ; MusicFile expose artiste, album, année et durée.
 - normalize.rs : normalize (minuscules, sans accents) et wildcard_match (joker * par programmation dynamique, au moins un caractère par *) sont pub. Ses tests sont dans le même fichier (#[cfg(test)]).
 ....
 
@@ -197,6 +198,11 @@ Des bibliothèques comme https://crates.io/crates/serde[Serde] pour sérialiser/
 La fonction `search` (obligatoire) effectue une recherche sur les données gérées et retourne l'ensemble des médias correspondant.
 Le format de la requête doit permettre d'interroger les différents champs des fichiers médias.
 Vous pouvez par exemple vous inspirer d'une partie de la syntaxe d'outils de recherche par mots-clé comme https://lucene.apache.org/core/2_9_4/queryparsersyntax.html[Apache Lucene].
+
+Le scan inclut les vidéos `mp4`, `m4v`, `mkv`, `avi`, `mov` et `webm` (extensions insensibles à la casse). Leur durée et résolution ne sont pas encore extraites. Un catalogue créé avant ce support doit être régénéré par un scan pour inclure ces vidéos.
+
+Les champs `title:` et `tag:` portent sur les musiques, images et vidéos. Si le titre est absent, `title:` utilise le nom du fichier sans extension ; un titre renseigné reste prioritaire. Les champs propres aux musiques sont considérés absents sur les autres médias : `artist:Queen` ne sélectionne que les musiques correspondantes, tandis que `NOT artist:Queen` inclut aussi les images et vidéos. Le champ `tag:` interroge chaque tag individuellement, en ignorant la casse et les accents, comme les autres champs.
+Exemples : `tag:rock`, `tag:!rock` (égalité exacte), `tag:r*`, `tag:rock AND artist:Queen` et `NOT tag:rock`.
 
 === Générer une liste au format Markdown (`write2md`)
 La fonction `write2md` (obligatoire) permet de génèrer un fichier _Markdown_ contenant le résultat d'une requête.

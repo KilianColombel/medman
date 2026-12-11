@@ -7,10 +7,9 @@ use std::path::PathBuf;
 /// Returns the paths of the media matching `query`.
 fn matching_paths(catalog: &Catalog, query: &str) -> Result<BTreeSet<PathBuf>, AppError> {
     let matches = search(catalog, query)?;
-    let mut path_matches : BTreeSet<PathBuf>;
-    path_matches = matches.music.iter().map(|x| x.metadata.path.clone()).collect();
-    path_matches.extend(matches.images.iter().map(|x| x.metadata.path.clone()));
-    return Ok(path_matches);
+    Ok(  matches.iter()
+        .map(|media| media.path().to_path_buf())
+        .collect() )
 }
 
 /// Adds `tag` to every media of `catalog` matching `query`.
@@ -44,6 +43,11 @@ pub fn add_tags(catalog: &mut Catalog, query: &str, tag: &str) -> Result<(), App
             i.tags.insert(tag.to_string());
         }
     }
+    for v in &mut catalog.videos {
+        if path_matches.contains(&v.metadata.path) {
+            v.tags.insert(tag.to_string());
+        }
+    }
     return Ok(())
 }
 
@@ -75,6 +79,11 @@ pub fn remove_tags(catalog: &mut Catalog, query: &str, tag: &str) -> Result<(), 
     for i in &mut catalog.images {
         if path_matches.contains(&i.metadata.path) {
             i.tags.remove(tag);
+        }
+    }
+    for v in &mut catalog.videos {
+        if path_matches.contains(&v.metadata.path) {
+            v.tags.remove(tag);
         }
     }
     return Ok(())

@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn normalize_makes_comparison_insensitive() {
-        // both sides get normalized in matches_music
+        // both sides get normalized in matches_value
         assert_eq!(normalize("ÉTÉ"), normalize("été"));
         assert_eq!(normalize("Cafe"), normalize("Café"));
     }

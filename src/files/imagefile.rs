@@ -17,6 +17,7 @@ pub trait Image: Media {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ImageFile {
     pub metadata: FileMetadata,
+    pub title: Option<String>,
     /// Width and height in pixels
     pub dimensions: Option<(u32, u32)>,
     /// Date and time the photo was taken (EXIF), when known
@@ -32,6 +33,7 @@ impl ImageFile {
     pub fn new(path: &Path) -> Self {
         Self {
             metadata:   FileMetadata::new(path.to_path_buf()),
+            title:      None,
             // we read the width and height with the image crate, .ok() gives None if the file can't be read as an image
             dimensions: image::image_dimensions(path).ok(),
             taken_at:   Self::read_taken_at(path),
@@ -76,8 +78,12 @@ impl ImageFile {
 }
 
 impl Media for ImageFile {
-    fn tags(&self) -> Option<&Tags> {
-        Some(&self.tags)
+    fn title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
+    fn tags(&self) -> &Tags {
+        &self.tags
     }
 
     fn path(&self) -> &Path {

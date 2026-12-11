@@ -1,33 +1,18 @@
 use std::path::Path;
-use walkdir::{DirEntry, WalkDir};
+use walkdir::WalkDir;
 
 use crate::error::AppError;
 use crate::files::catalog::Catalog;
 use crate::files::imagefile::ImageFile;
 use crate::files::musicfile::MusicFile;
+use crate::files::videofile::VideoFile;
 use std::fs::canonicalize;
-
-/// File extensions kept by `scan`
-const SUPPORTED_EXTENSIONS: [&str; 4] = ["mp3", "flac", "png", "jpg"];
-
-/// Returns `true` if the entry is a file whose extension is supported,
-/// `false` otherwise (for example  a directory or a file without extension).
-fn is_supported(entry: &DirEntry) -> bool {
-    // we check if the file has an extension
-    match entry.path().extension() {
-        //if an extension exists we check that it's really a file and also that this extension is supported
-        Some(ext) => {
-            entry.path().is_file() && SUPPORTED_EXTENSIONS.contains(&ext.to_str().unwrap())
-        }
-        //the file has no extension (example : License) so we don't take it into account
-        None => false,
-    }
-}
 
 /// Walks `path` recursively and builds a `Catalog` with the supported files it finds.
 /// Returns `Err(AppError)` if the path does not exist.
 /// Entries that can't be read are skipped with a message on stderr unless quiet is set.
-/// Files are sorted by type: mp3 and flac go to `catalog.music`, png and jpg go to `catalog.images`.
+/// Supports mp3/flac audio, png/jpg images, and mp4/m4v/mkv/avi/mov/webm videos.
+/// Extensions are case-insensitive; files are sorted into their catalog collection.
 pub fn scan(path: &Path, quiet: bool) -> Result<Catalog, AppError> {
     let mut catalog: Catalog = Catalog::default();
 
@@ -47,17 +32,20 @@ pub fn scan(path: &Path, quiet: bool) -> Result<Catalog, AppError> {
                 continue;
             }
         };
-        // Sort audio files into music and png/jpg files into images.
-        if is_supported(&entry) {
-            match entry.path().extension() {
-                Some(ext) if ext == "mp3" || ext == "flac" => {
-                    catalog.music.push(MusicFile::new(entry.path()));
-                }
-                Some(ext) if ext == "png" || ext == "jpg" => {
-                    catalog.images.push(ImageFile::new(entry.path()));
-                }
-                _ => {}
+        if !entry.path().is_file() {
+            continue;
+        }
+        let extension = entry.path().extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        match extension.as_str() {
+            "mp3" | "flac" | "ogg" | "wav" => catalog.music.push(MusicFile::new(entry.path())),
+            "png" | "jpg" => catalog.images.push(ImageFile::new(entry.path())),
+            "mp4" | "m4v" | "mkv" | "avi" | "mov" | "webm" => {
+                catalog.videos.push(VideoFile::new(entry.path()));
             }
+            _ => {}
         }
     }
     Ok(catalog)

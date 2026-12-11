@@ -8,10 +8,9 @@ use std::fmt;
 use super::tags::Tags;
 
 use super::media::{FileMetadata, Media, duration_to_string};
-/// Common properties of a music file: its tags (title, artist, album, year) and its duration.
+/// Music-specific metadata, in addition to the common `Media` properties.
 /// Each value is `None` when it is unknown
 pub trait Music: Media {
-    fn title(&self)    -> Option<&str>;
     fn artist(&self)   -> Option<&str>;
     fn album(&self)    -> Option<&str>;
     fn year(&self)     -> Option<i32>;
@@ -55,8 +54,12 @@ impl MusicFile {
 }
 
 impl Media for MusicFile {
-    fn tags(&self) -> Option<&Tags> {
-        Some(&self.tags)
+    fn title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
+    fn tags(&self) -> &Tags {
+        &self.tags
     }
 
     fn path(&self) -> &Path {
@@ -71,9 +74,6 @@ impl Media for MusicFile {
 }
 
 impl Music for MusicFile {
-    fn title(&self) -> Option<&str> {
-        self.title.as_deref()
-    }
     fn artist(&self) -> Option<&str> {
         self.artist.as_deref()
     }

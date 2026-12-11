@@ -53,10 +53,10 @@ pub fn read_word(chars: &[char], start: usize) -> Result<(String, usize), String
 pub fn keyword_or_word(word: &str) -> Token {
     match word {
         "AND" => Token::And,
-        "OR" => Token::Or,
+        "OR"  => Token::Or,
         "NOT" => Token::Not,
-        "TO" => Token::To,
-        _ => Token::Word(word.to_string()),
+        "TO"  => Token::To,
+        _     => Token::Word(word.to_string()),
     }
 }
 
@@ -65,12 +65,13 @@ pub fn keyword_or_word(word: &str) -> Token {
 pub fn split_field(word: &str) -> Option<(Field, &str)> {
     let (field_name, value) = word.split_once(':')?;
     let field = match field_name {
-        "title" => Some(Field::Title),
-        "artist" => Some(Field::Artist),
-        "album" => Some(Field::Album),
-        "duration" => Some(Field::Duration),
-        "year"=> Some(Field::Year),
-        _ => None,
+        "title"     => Some(Field::Title),
+        "tag"       => Some(Field::Tag),
+        "artist"    => Some(Field::Artist),
+        "album"     => Some(Field::Album),
+        "duration"  => Some(Field::Duration),
+        "year"      => Some(Field::Year),
+        _           => None,
     }?;
     Some((field, value))
 }

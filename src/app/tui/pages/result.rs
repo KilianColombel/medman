@@ -192,11 +192,11 @@ fn image_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
     let rows = images.iter().map(image_file_to_row);
     let header = Row::new(["file", "modified", "location", "tags", "dim"]).bottom_margin(1);
     let widths = [
-        Constraint::Fill(2),
+        Constraint::Fill(3),
         Constraint::Fill(1),
         Constraint::Fill(1),
         Constraint::Fill(1),
-        Constraint::Fill(1),
+        Constraint::Length(8),
     ];
 
     Table::new(rows, widths).header(header)
@@ -234,8 +234,9 @@ fn video_table<'c>(catalog: Option<&'c Catalog>) -> Table<'c> {
         None => &[],
     };
     let rows = videos.iter().map(video_file_to_row);
-    let header = Row::new(["file", "res", "dur"]).bottom_margin(1);
+    let header = Row::new(["file", "tags", "res", "dur"]).bottom_margin(1);
     let widths = [
+        Constraint::Fill(2),
         Constraint::Fill(1),
         Constraint::Length(8),
         Constraint::Length(8),
@@ -249,9 +250,11 @@ fn video_file_to_row<'v>(file: &'v VideoFile) -> Row<'v> {
     let name = file.path().file_name().unwrap().to_string_lossy();
     let resolution = dimensions_to_string(file.resolution);
     let duration = duration_to_string(file.duration);
+    let tags = tags_to_string(file.tags());
 
     Row::new([
         Cell::from(name),
+        Cell::from(tags),
         Cell::from(resolution),
         Cell::from(duration),
     ])
@@ -264,10 +267,7 @@ fn dimensions_to_string(size: Option<(u32, u32)>) -> String {
     }
 }
 
-fn tags_to_string(tags: Option<&Tags>) -> String {
-    let Some(tags) = tags else {
-        return String::from("NA");
-    };
+fn tags_to_string(tags: &Tags) -> String {
     if tags.is_empty() {
         return String::from("NA");
     }

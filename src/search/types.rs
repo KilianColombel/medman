@@ -9,6 +9,8 @@ pub enum Field {
     Album,
     Year,
     Duration,
+
+    Tag,
 }
 
 // Different ways to compare values

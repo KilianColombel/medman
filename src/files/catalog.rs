@@ -43,7 +43,7 @@ impl fmt::Display for Catalog {
         }
         
         for video_file in self.videos.iter() {
-            // write!(f, "\n{video_file}")?;
+            write!(f, "\n{video_file}")?;
         }
 
         Ok(())

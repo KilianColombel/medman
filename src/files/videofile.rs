@@ -5,39 +5,35 @@ use super::tags::Tags;
 use std::time::Duration;
 
 use super::media::{FileMetadata, Media};
-// pub trait Music: Media {
-//     fn title(&self) -> Option<&str>;
-//     fn artist(&self) -> Option<&str>;
-//     fn album(&self) -> Option<&str>;
-//     fn year(&self) -> Option<i32>;
-//     fn duration(&self) -> Option<Duration>;
-// }
-// /// A video file stroes its resolution and duration
+/// A video file with common media metadata and optional video properties.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VideoFile {
     pub metadata: FileMetadata,
-    // pub title: Option<String>,
-    // pub director: Option<String>,
-    // pub year: Option<String>,
+    pub title: Option<String>,
     pub resolution: Option<(u32, u32)>,
     pub duration: Option<Duration>,
     pub tags: Tags,
 }
 
-// impl VideoFile {
-//     pub fn new(path: &Path) -> Self {
-//         let tag = Tag::read_from_path(path).ok();
-//         Self {
-//             metadata: FileMetadata::new(path.to_path_buf()),
-//             resolution: None, // TODO: implement resolution fetching
-//             tags: Tags::new(),
-//             duration: mp3_duration::from_path(path).ok(),
-
-//         }
-//     }
-// }
+impl VideoFile {
+    /// Registers the file without decoding its video stream.
+    /// Title, resolution and duration remain unknown; search can use the filename.
+    pub fn new(path: &Path) -> Self {
+        Self {
+            metadata: FileMetadata::new(path.to_path_buf()),
+            title: None,
+            resolution: None,
+            duration: None,
+            tags: Tags::new(),
+        }
+    }
+}
 
 impl Media for VideoFile {
+    fn title(&self) -> Option<&str> {
+        self.title.as_deref()
+    }
+
     fn path(&self) -> &Path {
         &self.metadata.path
     }
@@ -50,7 +46,24 @@ impl Media for VideoFile {
         self.metadata.modified_at
     }
 
-    fn tags(&self) -> Option<&Tags> {
-        None
+    fn tags(&self) -> &Tags {
+        &self.tags
+    }
+}
+
+impl std::fmt::Display for VideoFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let path = self.path();
+        let filename = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+        let title = self.title().unwrap_or(&filename);
+        let resolution = self.resolution
+            .map(|(width, height)| format!("{width}x{height}"))
+            .unwrap_or_else(|| "NA".into());
+        writeln!(f, "{filename}")?;
+        writeln!(f, "\ttitle: {title}")?;
+        writeln!(f, "\tresolution: {resolution}")?;
+        writeln!(f, "\tduration: {}", super::media::duration_to_string(self.duration))?;
+        writeln!(f, "\ttags: {}", self.tags)?;
+        writeln!(f, "\t{}", path.display())
     }
 }

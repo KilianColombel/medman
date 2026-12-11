@@ -3,8 +3,8 @@ pub mod parser;
 pub mod types;
 pub mod normalize;
 pub mod matching;
-//use crate::search::types::Field;
-use crate::search::matching::matches_music;
+pub mod searchable;
+use crate::search::matching::matches;
 use crate::files::catalog::Catalog;
 use crate::error::AppError;
 
@@ -12,14 +12,15 @@ pub fn search(catalog: &Catalog, text: &str) -> Result<Catalog, AppError> {
     // 1. Parse once. If the text is not a valid query, stop here with an error.
     let query = parser::parse(text).map_err(|_| AppError::WrongQuery)?;
 
-    // 2. Walk through the catalog and keep the matching songs.
-    let mut result = Catalog::default();
-    for music in &catalog.music{
-        if matches_music(music, &query) { // the same
-            result.music.push(music.clone()); // add it to result 
-        }
-    }
-    Ok(result)
+    // Keep each media type in its original catalog collection.
+    Ok(Catalog {
+        music: catalog.music.iter()
+            .filter(|music| matches(*music, &query)).cloned().collect(),
+        images: catalog.images.iter()
+            .filter(|image| matches(*image, &query)).cloned().collect(),
+        videos: catalog.videos.iter()
+            .filter(|video| matches(*video, &query)).cloned().collect(),
+    })
 }
 
 // #[cfg(test)]
